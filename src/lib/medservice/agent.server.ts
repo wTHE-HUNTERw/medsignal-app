@@ -88,7 +88,7 @@ function demoExtraction(messages: string[]): Extraction {
     );
   const backupAvailable =
     backupAnswer && !/\b(no se|no sabemos|desconoc\w*)\b/.test(backupAnswer)
-      ? !/\b(no (?:hay|tenemos|contamos|esta disponible|disponemos|funciona)|sin|ningun\w*)\b/.test(
+      ? !/\b(no (?:hay|tenemos|contamos|esta disponible|disponemos|funciona)|sin|falta|danad\w*|averiad\w*|descompuest\w*|no disponible|ningun\w*)\b/.test(
           backupAnswer,
         )
       : null;
@@ -136,6 +136,7 @@ export class Agent {
     config: Config,
     traces: ToolTrace[],
     checkpoint: () => Promise<void> = async () => {},
+    deadlineAt = Date.now() + 22000,
   ) {
     const messages = contextualReports(item.messages);
     const trace = async <T>(
@@ -190,7 +191,7 @@ export class Agent {
       "interpret_report",
       () =>
         deviceModel && !safetyBypass
-          ? summarizeReports(messages, fetch, this.skill.instructions, deviceModel)
+          ? summarizeReports(messages, fetch, this.skill.instructions, deviceModel, deadlineAt)
           : rulesSummary(messages, safetyBypass ? "SAFETY_BYPASS" : undefined),
       (result) => Number(result.source === "GEMINI"),
     );
@@ -306,13 +307,18 @@ export class Agent {
       if (plannerEnabled && decisions < 3) {
         decisions++;
         selected = await trace("plan_next_action", () =>
-          chooseReadTool(available, {
-            summary: aiSummary.summary,
-            missingFields: intake.missingFields,
-            completed: traces
-              .filter((t) => t.status === "OK")
-              .map((t) => ({ name: t.name, resultCount: t.resultCount })),
-          }),
+          chooseReadTool(
+            available,
+            {
+              summary: aiSummary.summary,
+              missingFields: intake.missingFields,
+              completed: traces
+                .filter((t) => t.status === "OK")
+                .map((t) => ({ name: t.name, resultCount: t.resultCount })),
+            },
+            fetch,
+            deadlineAt,
+          ),
         );
         if (!selected) plannerEnabled = false;
       }
@@ -384,7 +390,10 @@ export class Agent {
           ]
         : [],
       nextBestQuestion: critical ? null : question,
-      nextQuestionField: critical ? undefined : questionField,
+      nextQuestionField:
+        critical || (questionField === "operationalImpact" && askedImpact)
+          ? undefined
+          : questionField,
       proposedAction: critical
         ? "Derivar al responsable de seguridad para revisión."
         : deviceModel

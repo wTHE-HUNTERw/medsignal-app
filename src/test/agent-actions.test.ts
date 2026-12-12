@@ -88,47 +88,68 @@ describe("Action-oriented service agent", () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
     const f = fixture();
-    const report = await f.service.createBySerial("V12-000112", {}, { description: "Falló el sensor" });
+    const report = await f.service.createBySerial(
+      "V12-000112",
+      {},
+      { description: "Falló el sensor" },
+    );
     await f.service.drain();
     const item = f.get();
     const answer = item.messages.at(-1)?.content;
     expect(answer).toContain("sensor, con el cable o con el canal");
     expect(answer).toContain("Ficha sintética de servicio del Monitor V12 · v1.0 · 2");
-    expect(item.timeline.filter(e => e.type === "EQUIPMENT_GUIDANCE")).toHaveLength(1);
+    expect(item.timeline.filter((e) => e.type === "EQUIPMENT_GUIDANCE")).toHaveLength(1);
     expect(item.order).toBeUndefined();
     expect(fetcher).not.toHaveBeenCalled();
 
-    await f.service.message(report.id, { caseToken: report.caseToken }, "Hay humo y falló el sensor");
+    await f.service.message(
+      report.id,
+      { caseToken: report.caseToken },
+      "Hay humo y falló el sensor",
+    );
     await f.service.drain();
     expect(f.get().priority).toBe("P1");
-    expect(f.get().timeline.filter(e => e.type === "EQUIPMENT_GUIDANCE")).toHaveLength(1);
+    expect(f.get().timeline.filter((e) => e.type === "EQUIPMENT_GUIDANCE")).toHaveLength(1);
     expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("contrasta la ficha con Google al pedir más opciones y conserva el contexto del sensor", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     const f = fixture();
-    const report = await f.service.createBySerial("V12-000112", {}, { description: "Falló el sensor" });
+    const report = await f.service.createBySerial(
+      "V12-000112",
+      {},
+      { description: "Falló el sensor" },
+    );
     await f.service.drain();
     const previousQuestion = f.get().question;
     const previousRuns = f.get().runs.length;
     vi.stubEnv("GEMINI_API_KEY", "test");
     vi.stubEnv("MEDSIGNAL_WEB_SEARCH_ENABLED", "true");
 
-    const explanation = "Una pérdida de señal puede estar relacionada con el accesorio o con la entrada del monitor.";
+    const explanation =
+      "Una pérdida de señal puede estar relacionada con el accesorio o con la entrada del monitor.";
     const fetcher = vi.fn<typeof fetch>(async (_url, options) => {
       const body = JSON.parse(String(options?.body));
       if (body.tools) {
-        return Response.json({ candidates: [{
-          finishReason: "STOP",
-          content: { parts: [{ text: explanation }] },
-          groundingMetadata: {
-            webSearchQueries: ["patient monitor sensor"],
-            groundingChunks: [{ web: { title: "FDA", uri: "https://www.fda.gov/medical-devices" } }],
-            groundingSupports: [{ segment: { endIndex: explanation.length }, groundingChunkIndices: [0] }],
-            searchEntryPoint: { renderedContent: "<div>Sugerencias de búsqueda</div>" },
-          },
-        }] });
+        return Response.json({
+          candidates: [
+            {
+              finishReason: "STOP",
+              content: { parts: [{ text: explanation }] },
+              groundingMetadata: {
+                webSearchQueries: ["patient monitor sensor"],
+                groundingChunks: [
+                  { web: { title: "FDA", uri: "https://www.fda.gov/medical-devices" } },
+                ],
+                groundingSupports: [
+                  { segment: { endIndex: explanation.length }, groundingChunkIndices: [0] },
+                ],
+                searchEntryPoint: { renderedContent: "<div>Sugerencias de búsqueda</div>" },
+              },
+            },
+          ],
+        });
       }
       if (body.generationConfig?.responseSchema?.properties?.safe) return result({ safe: true });
       return new Response(null, { status: 503 });
@@ -136,7 +157,9 @@ describe("Action-oriented service agent", () => {
     vi.stubGlobal("fetch", fetcher);
 
     await f.service.message(
-      report.id, { caseToken: report.caseToken }, "¿Qué más podría ser? Busca otras opciones en internet. QA-PRIVADO",
+      report.id,
+      { caseToken: report.caseToken },
+      "¿Qué más podría ser? Busca otras opciones en internet. QA-PRIVADO",
     );
     const item = f.get();
     const answer = item.messages.at(-1);
@@ -147,9 +170,13 @@ describe("Action-oriented service agent", () => {
     expect(answer?.content).toContain("Información general consultada en la web");
     expect(answer?.research?.sources).toHaveLength(1);
     expect(item.timeline.at(-1)?.data["source"]).toBe("MANUAL_AND_WEB");
-    const searches = fetcher.mock.calls.map(([, options]) => JSON.parse(String(options?.body))).filter(body => body.tools);
+    const searches = fetcher.mock.calls
+      .map(([, options]) => JSON.parse(String(options?.body)))
+      .filter((body) => body.tools);
     expect(searches).toHaveLength(1);
-    expect(searches[0].contents[0].parts[0].text).toContain("multiparameter patient monitor sensor");
+    expect(searches[0].contents[0].parts[0].text).toContain(
+      "multiparameter patient monitor sensor",
+    );
     expect(JSON.stringify(searches)).not.toMatch(/QA-PRIVADO|Demo Medical|V12-000112/);
   });
 

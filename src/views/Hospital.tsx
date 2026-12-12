@@ -669,7 +669,7 @@ export function Tracking({
   }
 
   const stage = data ? caseStageIndex(data.status) : 0;
-  const canSendReply = Boolean(data && !terminal(data.status) && data.status !== "DRAFT");
+  const canSendReply = Boolean(data && !terminal(data.status));
   const lastMessage = data?.messages.at(-1);
   const answerToConfirm =
     data &&
@@ -944,7 +944,10 @@ export function Tracking({
                     role="group"
                     aria-labelledby={`${replyId}-next-step`}
                   >
-                    <p id={`${replyId}-next-step`} className="text-sm font-semibold text-brand-navy">
+                    <p
+                      id={`${replyId}-next-step`}
+                      className="text-sm font-semibold text-brand-navy"
+                    >
                       ¿Te quedó clara la respuesta o quieres seguir con el agente?
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">

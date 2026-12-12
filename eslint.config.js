@@ -37,4 +37,7 @@ export default tseslint.config(
     },
   },
   eslintPluginPrettier,
+  // Lovable owns generated integration files; lint their code without forcing
+  // mechanical formatting edits to generated sources.
+  { files: ["src/integrations/supabase/**"], rules: { "prettier/prettier": "off" } },
 );

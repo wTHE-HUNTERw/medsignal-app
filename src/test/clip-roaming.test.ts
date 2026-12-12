@@ -17,7 +17,9 @@ it("follows a faraway mouse at a capped speed and stops outside the click target
     pendingFrame = callback;
     return 1;
   });
-  vi.stubGlobal("cancelAnimationFrame", () => { pendingFrame = undefined; });
+  vi.stubGlobal("cancelAnimationFrame", () => {
+    pendingFrame = undefined;
+  });
 
   const clip = document.createElement("aside");
   Object.defineProperties(clip, {
@@ -27,8 +29,9 @@ it("follows a faraway mouse at a capped speed and stops outside the click target
   const container = { current: clip };
   const startDelay = { current: 4_000 };
   const dock = { x: 1344, y: 794 };
-  const { rerender } = renderHook(({ paused }: { paused: boolean }) =>
-    useClipRoaming({ container, dock, enabled: true, paused, startDelay }),
+  const { rerender } = renderHook(
+    ({ paused }: { paused: boolean }) =>
+      useClipRoaming({ container, dock, enabled: true, paused, startDelay }),
     { initialProps: { paused: false } },
   );
 
@@ -47,7 +50,9 @@ it("follows a faraway mouse at a capped speed and stops outside the click target
   }
 
   function gapToMouse(x: number, y: number) {
-    const [dx = 0, dy = 0] = (clip.style.translate || "").split(" ").map(value => parseFloat(value) || 0);
+    const [dx = 0, dy = 0] = (clip.style.translate || "")
+      .split(" ")
+      .map((value) => parseFloat(value) || 0);
     return Math.hypot(dock.x + 40 + dx - x, dock.y + 45 + dy - y);
   }
 

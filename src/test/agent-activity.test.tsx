@@ -237,9 +237,12 @@ describe("Follow-up after an agent answer", () => {
     { ...answeredCase, status: "SAFETY_ESCALATED", safetyEscalated: true },
     { ...answeredCase, status: "CLOSED" },
     { ...answeredCase, messages: data.messages },
-  ] satisfies PortalCase[])("omits the optional prompt for status $status when appropriate", item => {
-    showCase(item);
-    render(trackingPortal());
-    expect(screen.queryByRole("button", { name: "Seguir con el agente" })).toBeNull();
-  });
+  ] satisfies PortalCase[])(
+    "omits the optional prompt for status $status when appropriate",
+    (item) => {
+      showCase(item);
+      render(trackingPortal());
+      expect(screen.queryByRole("button", { name: "Seguir con el agente" })).toBeNull();
+    },
+  );
 });
