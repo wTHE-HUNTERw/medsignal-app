@@ -8,6 +8,14 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "@fontsource/barlow/latin-400.css";
+@import "@fontsource/barlow/latin-500.css";
+@import "@fontsource/barlow/latin-600.css";
+@import "@fontsource/barlow/latin-700.css";
+@import "@fontsource/barlow-condensed/latin-600.css";
+@import "@fontsource/barlow-condensed/latin-700.css";
+@import "@fontsource/barlow-condensed/latin-800.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -152,5 +160,59 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+  }
+}
+
+/* MedService brand (ported) */
+@theme {
+  --font-display: 'Barlow Condensed', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Barlow', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --color-brand-navy: #08111f;
+  --color-brand-cobalt: #003b8e;
+  --color-brand-cobalt-hover: #002d6e;
+  --color-brand-accent: #d91e2a;
+  --color-surface-studio: #f3f5f8;
+}
+
+/* MedService components (ported from the original app). */
+@layer components {
+  .action, .action-secondary, .action-danger {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-base leading-tight font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55;
+  }
+  .action { @apply bg-brand-cobalt text-white hover:bg-brand-cobalt-hover; }
+  .action-secondary { @apply border border-slate-300 bg-white text-brand-navy hover:bg-slate-100; }
+  .action-danger { @apply border border-red-300 bg-white text-red-800 hover:bg-red-50; }
+  .field {
+    @apply block w-full min-w-0 rounded-lg border border-slate-400 bg-white px-3 py-2.5 text-base leading-normal text-brand-navy placeholder:text-slate-500;
+  }
+  .field-label { @apply block space-y-1.5 text-base font-semibold text-brand-navy; }
+  .text-link { @apply font-semibold text-brand-cobalt underline decoration-transparent underline-offset-4 hover:decoration-current; }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #0f172a;
+    background-color: #ffffff;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid #003b8e;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

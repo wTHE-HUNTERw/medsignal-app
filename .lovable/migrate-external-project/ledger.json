@@ -1,0 +1,12 @@
+[
+ {"capability":"code","source":"React+Vite web, Fastify API","outcome":"migrate to TanStack Start; API served at /api/v1 server routes","status":"in_progress","next_action":"port"},
+ {"capability":"schema","source":"PGlite service_requests (jsonb body)","outcome":"migrate to Lovable Cloud table","status":"in_progress","next_action":"migration"},
+ {"capability":"records","source":"synthetic demo data only","outcome":"no export needed; demo catalog kept in code","status":"accepted","next_action":"none"},
+ {"capability":"auth identities","source":"demo bearer tokens per role (no real users)","outcome":"kept demo role profiles; no user accounts exist to migrate","status":"accepted","next_action":"none"},
+ {"capability":"authorization","source":"role checks in Service","outcome":"kept server-side","status":"in_progress","next_action":"port"},
+ {"capability":"uploaded file bytes","source":"local disk / S3","outcome":"Lovable Cloud storage bucket; sharp re-encode replaced by format check","status":"in_progress","next_action":"port"},
+ {"capability":"AI provider","source":"optional OpenAI (off by default)","outcome":"deterministic local extraction kept (default mode)","status":"accepted","next_action":"optional: enable AI extraction later"},
+ {"capability":"background analysis queue","source":"in-process timers","outcome":"analysis runs inline within the request","status":"in_progress","next_action":"port"},
+ {"capability":"secrets","source":"APP_SIGNING_SECRET","outcome":"generated secret","status":"in_progress","next_action":"generate"},
+ {"capability":"verification","source":"e2e flow","outcome":"browser check of full flow","status":"pending","next_action":"run"}
+]

@@ -10,33 +10,128 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EquipoRouteImport } from './routes/equipo'
+import { Route as CasosIdRouteImport } from './routes/casos.$id'
+import { Route as PanelIndexRouteImport } from './routes/panel/index'
+import { Route as PanelSplatRouteImport } from './routes/panel/$'
+import { Route as RTokenRouteImport } from './routes/r.$token'
+import { Route as SerieSerialRouteImport } from './routes/serie.$serial'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EquipoRoute = EquipoRouteImport.update({
+  id: '/equipo',
+  path: '/equipo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CasosIdRoute = CasosIdRouteImport.update({
+  id: '/casos/$id',
+  path: '/casos/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PanelIndexRoute = PanelIndexRouteImport.update({
+  id: '/panel/',
+  path: '/panel/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PanelSplatRoute = PanelSplatRouteImport.update({
+  id: '/panel/$',
+  path: '/panel/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RTokenRoute = RTokenRouteImport.update({
+  id: '/r/$token',
+  path: '/r/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SerieSerialRoute = SerieSerialRouteImport.update({
+  id: '/serie/$serial',
+  path: '/serie/$serial',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/equipo': typeof EquipoRoute
+  '/casos/$id': typeof CasosIdRoute
+  '/panel/$': typeof PanelSplatRoute
+  '/r/$token': typeof RTokenRoute
+  '/serie/$serial': typeof SerieSerialRoute
+  '/panel/': typeof PanelIndexRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/equipo': typeof EquipoRoute
+  '/casos/$id': typeof CasosIdRoute
+  '/panel/$': typeof PanelSplatRoute
+  '/r/$token': typeof RTokenRoute
+  '/serie/$serial': typeof SerieSerialRoute
+  '/panel': typeof PanelIndexRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/equipo': typeof EquipoRoute
+  '/casos/$id': typeof CasosIdRoute
+  '/panel/$': typeof PanelSplatRoute
+  '/r/$token': typeof RTokenRoute
+  '/serie/$serial': typeof SerieSerialRoute
+  '/panel/': typeof PanelIndexRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/equipo'
+    | '/casos/$id'
+    | '/panel/$'
+    | '/r/$token'
+    | '/serie/$serial'
+    | '/panel/'
+    | '/api/v1/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/equipo'
+    | '/casos/$id'
+    | '/panel/$'
+    | '/r/$token'
+    | '/serie/$serial'
+    | '/panel'
+    | '/api/v1/$'
+  id:
+    | '__root__'
+    | '/'
+    | '/equipo'
+    | '/casos/$id'
+    | '/panel/$'
+    | '/r/$token'
+    | '/serie/$serial'
+    | '/panel/'
+    | '/api/v1/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EquipoRoute: typeof EquipoRoute
+  CasosIdRoute: typeof CasosIdRoute
+  PanelSplatRoute: typeof PanelSplatRoute
+  RTokenRoute: typeof RTokenRoute
+  SerieSerialRoute: typeof SerieSerialRoute
+  PanelIndexRoute: typeof PanelIndexRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +143,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/equipo': {
+      id: '/equipo'
+      path: '/equipo'
+      fullPath: '/equipo'
+      preLoaderRoute: typeof EquipoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/casos/$id': {
+      id: '/casos/$id'
+      path: '/casos/$id'
+      fullPath: '/casos/$id'
+      preLoaderRoute: typeof CasosIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/panel/': {
+      id: '/panel/'
+      path: '/panel'
+      fullPath: '/panel/'
+      preLoaderRoute: typeof PanelIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/panel/$': {
+      id: '/panel/$'
+      path: '/panel/$'
+      fullPath: '/panel/$'
+      preLoaderRoute: typeof PanelSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/r/$token': {
+      id: '/r/$token'
+      path: '/r/$token'
+      fullPath: '/r/$token'
+      preLoaderRoute: typeof RTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/serie/$serial': {
+      id: '/serie/$serial'
+      path: '/serie/$serial'
+      fullPath: '/serie/$serial'
+      preLoaderRoute: typeof SerieSerialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EquipoRoute: EquipoRoute,
+  CasosIdRoute: CasosIdRoute,
+  PanelSplatRoute: PanelSplatRoute,
+  RTokenRoute: RTokenRoute,
+  SerieSerialRoute: SerieSerialRoute,
+  PanelIndexRoute: PanelIndexRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
