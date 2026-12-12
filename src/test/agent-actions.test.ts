@@ -3,7 +3,7 @@ import { Agent, loadSkill } from "@/lib/medservice/agent.server";
 import { chooseReadTool } from "@/lib/medservice/planner.server";
 import { agentActivity } from "@/lib/medservice/activity";
 import { demoCatalog, DEMO_QR, type Config } from "@/lib/medservice/config.server";
-import { escalate, type ServiceCase, type ToolTrace } from "@/lib/medservice/domain";
+import { escalate, type Actor, type ServiceCase, type ToolTrace } from "@/lib/medservice/domain";
 import { Service } from "@/lib/medservice/service.server";
 import type { Store } from "@/lib/medservice/store.server";
 import type { Attachments } from "@/lib/medservice/attachments.server";
@@ -37,6 +37,12 @@ function fixture(catalog = demoCatalog, failDraftCommit = false) {
       return { item: structuredClone(item), created: true };
     },
     get: () => structuredClone(stored),
+    orderCaseId(orgId: string, orderId: string) {
+      if (stored.orgId !== orgId || stored.order?.id !== orderId) {
+        throw new Error("Order not found in test store");
+      }
+      return stored.id;
+    },
     async mutate<T>(
       _id: string,
       _org: string,
@@ -69,24 +75,85 @@ afterEach(() => {
 });
 
 describe("Action-oriented service agent", () => {
+  const coordinator: Actor = {
+    id: "test-coordinator",
+    role: "COORDINATOR",
+    orgId: demoCatalog.devices[0]!.orgId,
+  };
+  const outage = "El equipo no muestra imagen con todos los transductores. No tenemos respaldo.";
+
   it("prepares an actual draft and pending approval without dispatching or notifying", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     const f = fixture();
-    await f.service.createBySerial(
-      "UG2-001847",
-      {},
-      { description: "El equipo no funciona. Sin equipo de respaldo." },
-    );
+    await f.service.createBySerial("UG2-001847", {}, { description: outage });
     await f.service.drain();
     const item = f.get();
+    expect(item.priority).toBe("P2");
     expect(item.order?.status).toBe("DRAFT");
     expect(item.approvals).toHaveLength(1);
     expect(item.approvals[0]?.status).toBe("PENDING");
     expect(item.approvals[0]?.action).toBe("SCHEDULE");
     expect(item.notifications).toEqual([]);
-    expect(f.service.portal(item).schedule).toBeNull();
-    expect(agentActivity(item).status).toBe("WAITING_FOR_APPROVAL");
-    expect(agentActivity(item).steps.at(-1)?.label).toContain("solicitar aprobación");
+    const portal = f.service.portal(item);
+    expect(portal.schedule).toBeNull();
+    expect(portal.agentActivity.status).toBe("WAITING_FOR_APPROVAL");
+    expect(portal.agentActivity.steps).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Equipo verificado en el catálogo",
+          detail: "UltraGo 200 · Demo Medical · Ultrasonido",
+        }),
+        expect.objectContaining({
+          label: "Por qué P2",
+          detail: "Fuera de servicio y sin equipo de respaldo.",
+        }),
+        expect.objectContaining({ label: "Buscar documentación aprobada", status: "OK" }),
+      ]),
+    );
+    expect(portal.agentActivity.steps.at(-1)?.label).toContain("solicitar aprobación");
+    expect(f.service.detail(item, coordinator).agentActivity).toEqual(portal.agentActivity);
+  });
+
+  it("explica el escalamiento a P1 y rechaza programar una orden previamente aprobada", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const f = fixture();
+    const report = await f.service.createBySerial("UG2-001847", {}, { description: outage });
+    await f.service.drain();
+    const orderId = f.get().order!.id;
+    const access = { actor: coordinator };
+    await f.service.orderCommand(orderId, access, "approve", {});
+    expect(f.get().order?.status).toBe("APPROVED");
+
+    await f.service.message(report.id, { caseToken: report.caseToken }, "Sale humo del equipo.");
+    await expect(f.service.orderCommand(orderId, access, "schedule", {})).rejects.toMatchObject({
+      status: 409,
+      code: "SAFETY_REVIEW_REQUIRED",
+    });
+    const item = f.get();
+    expect(item.priority).toBe("P1");
+    expect(item.order?.status).toBe("DRAFT");
+    const portal = f.service.portal(item);
+    expect(portal.schedule).toBeNull();
+    expect(portal.agentActivity.status).toBe("SAFETY_BLOCKED");
+    expect(portal.agentActivity.steps).toContainEqual(
+      expect.objectContaining({
+        label: "Por qué P1",
+        detail: "Se reportó humo o fuego. Programación bloqueada hasta la revisión de seguridad.",
+      }),
+    );
+    expect(f.service.detail(item, coordinator).agentActivity).toEqual(portal.agentActivity);
+  });
+
+  it("atribuye a personal autorizado una prioridad fijada manualmente", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const f = fixture();
+    const report = await f.service.createBySerial("UG2-001847", {}, { description: outage });
+    await f.service.drain();
+    await f.service.setPriority(report.id, { actor: coordinator }, "P2", "Revisión del caso");
+    const summary = f.service.portal(f.get()).agentActivity.steps;
+    expect(summary.filter((step) => step.label === "Por qué P2")).toEqual([
+      expect.objectContaining({ detail: "El personal autorizado fijó esta prioridad." }),
+    ]);
   });
 
   it("executes tools selected by Gemini, observes real counts and respects dependency/budget", async () => {
@@ -336,6 +403,15 @@ describe("Verificación del equipo al reportar", () => {
     await f.service.drain();
     expect(report.status).toBe("SAFETY_ESCALATED");
     expect(f.get().priority).toBe("P1");
+    expect(report.agentActivity.steps).toContainEqual(
+      expect.objectContaining({ label: "Por qué P1" }),
+    );
+    expect(
+      report.agentActivity.steps.some((step) => step.label === "Equipo verificado en el catálogo"),
+    ).toBe(false);
+    expect(
+      report.agentActivity.steps.some((step) => step.label === "Buscar documentación aprobada"),
+    ).toBe(false);
     expect(fetcher).not.toHaveBeenCalled();
   });
 

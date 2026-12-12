@@ -1,5 +1,6 @@
 import { CheckCircle2, CircleAlert, Clock3, LoaderCircle, ShieldAlert } from "lucide-react";
 import type { PortalCase } from "@/lib/api";
+import { agentSummaryStepPrefix } from "@/lib/medservice/activity";
 
 const states = {
   RUNNING: [
@@ -41,6 +42,8 @@ export function AgentActivity({ activity }: { activity?: PortalCase["agentActivi
   const [title, next] = Object.hasOwn(states, activity.status)
     ? states[activity.status as keyof typeof states]
     : states.IDLE;
+  const summary = activity.steps.filter((step) => step.id.startsWith(agentSummaryStepPrefix));
+  const history = activity.steps.filter((step) => !step.id.startsWith(agentSummaryStepPrefix));
   return (
     <section
       data-guide="agent-activity"
@@ -68,9 +71,22 @@ export function AgentActivity({ activity }: { activity?: PortalCase["agentActivi
           <p className="mt-1 text-sm text-slate-600">{next}</p>
         </div>
       </div>
-      {activity.steps.length > 0 && (
+      {summary.length > 0 && (
+        <dl aria-label="Verificación y prioridad" className="mt-4 grid gap-2 sm:grid-cols-2">
+          {summary.map((step) => (
+            <div
+              key={step.id}
+              className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"
+            >
+              <dt className="text-sm font-semibold text-brand-navy">{step.label}</dt>
+              <dd className="mt-1 text-sm leading-relaxed text-slate-700">{step.detail}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {history.length > 0 && (
         <ol className="mt-4 space-y-2">
-          {activity.steps.map((step) => (
+          {history.map((step) => (
             <li key={step.id} className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm">
               {step.status === "RUNNING" ? (
                 <LoaderCircle

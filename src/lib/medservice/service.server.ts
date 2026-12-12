@@ -342,6 +342,7 @@ export class Service {
   }
 
   portal(item: ServiceCase, includeInternalFiles = false) {
+    const device = this.device(item);
     const schedule =
       this.published(item.order) && !hold(item)
         ? {
@@ -353,14 +354,14 @@ export class Service {
       id: item.id,
       ref: item.ref,
       status: item.status,
-      device: deviceView(this.device(item)),
+      device: deviceView(device),
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
       priority: item.priority,
       question: item.question ?? null,
       safetyEscalated: item.safetyEscalated,
       schedule,
-      agentActivity: agentActivity(item),
+      agentActivity: agentActivity(item, resolveDeviceModel(device)),
       customerReceivedAt: item.customerReceivedAt ?? null,
       notifications: item.notifications.filter((entry) => entry.audience === "HOSPITAL"),
       attachments: item.attachments
