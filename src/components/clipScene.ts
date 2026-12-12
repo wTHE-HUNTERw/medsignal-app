@@ -166,16 +166,25 @@ export function mountClipScene(canvas: HTMLCanvasElement, readPose: () => ClipPo
     const cycle = (time % 4.8);
     const blink = animate && pose.mood !== "alert" && cycle > 4.61
       ? 1 - Math.sin(Math.PI * (cycle - 4.61) / 0.19) * 0.92 : 1;
-    const sway = animate ? Math.sin(time * 1.48) : 0;
+    const sway = animate ? Math.sin(time * 0.82) : 0;
     const elevation = animate ? Math.sin(time * 2.05) : 0;
     const travelX = animate ? (pose.travel?.current.x ?? 0) : 0;
     const travelY = animate ? (pose.travel?.current.y ?? 0) : 0;
     const gaze = pose.travel?.current.gaze ?? pose.gaze;
     const moodLift = pose.mood === "guiding" || pose.mood === "success" ? 0.04 : 0;
     const damp = (value: number, target: number) => animate ? MathUtils.damp(value, target, 8, dt) : target;
-    body.rotation.y = damp(body.rotation.y, animate ? -0.2 + sway * 0.12 + MathUtils.degToRad(pose.tilt.ry) + travelX * 0.18 : -0.22);
-    body.rotation.x = damp(body.rotation.x, animate ? 0.055 + MathUtils.degToRad(pose.tilt.rx) + travelY * 0.12 : 0.055);
-    body.rotation.z = damp(body.rotation.z, animate ? -0.06 + sway * 0.027 - travelX * 0.20 : -0.06);
+    // Let the eyes react quickly and put a separate speed limit on the body.
+    const maxTurn = MathUtils.degToRad(18) * dt;
+    const turn = (value: number, target: number) => {
+      if (!animate) return target;
+      const next = MathUtils.damp(value, target, 2.8, dt);
+      return value + MathUtils.clamp(next - value, -maxTurn, maxTurn);
+    };
+    body.rotation.y = turn(body.rotation.y, -0.22 + sway * 0.075 +
+      (animate ? MathUtils.degToRad(pose.tilt.ry) * 0.78 + travelX * 0.10 : 0));
+    body.rotation.x = turn(body.rotation.x, 0.055 +
+      (animate ? MathUtils.degToRad(pose.tilt.rx) * 0.72 + travelY * 0.07 : 0));
+    body.rotation.z = turn(body.rotation.z, -0.06 + sway * 0.020 - travelX * 0.12);
     body.position.y = damp(body.position.y, (animate ? elevation * 0.064 : 0) + moodLift);
     shadow.scale.setScalar(1 - Math.max(0, body.position.y) * 0.7);
     shadow.material.opacity = 1 - Math.max(0, body.position.y) * 2;
@@ -183,8 +192,8 @@ export function mountClipScene(canvas: HTMLCanvasElement, readPose: () => ClipPo
       eye.scale.y = blink;
       const lookX = MathUtils.clamp(gaze.x + 0.25 * travelX, -1, 1);
       const lookY = MathUtils.clamp(gaze.y + 0.25 * travelY, -1, 1);
-      look.rotation.y = damp(look.rotation.y, animate ? lookX * 0.44 : 0);
-      look.rotation.x = damp(look.rotation.x, animate ? lookY * 0.33 : 0);
+      look.rotation.y = damp(look.rotation.y, animate ? lookX * 0.54 : 0);
+      look.rotation.x = damp(look.rotation.x, animate ? lookY * 0.40 : 0);
       brow.rotation.z = damp(brow.rotation.z, pose.mood === "alert" ? (index === 0 ? -0.34 : 0.34) : 0);
       brow.position.y = damp(brow.position.y, browBase.y + moodLift - (pose.mood === "alert" ? 0.042 : 0));
     }

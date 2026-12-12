@@ -7,6 +7,9 @@ type Segment = { length: number; pointAt: (progress: number) => Point };
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const damp = (value: number, goal: number, rate: number, dt: number) =>
   value + (goal - value) * (1 - Math.exp(-rate * dt));
+const pointerRange = 315;
+const pointerClearance = 64;
+const pointerReach = 78;
 
 function perimeter(left: number, top: number, right: number, bottom: number) {
   const radius = Math.min(76, (right - left) * 0.24, (bottom - top) * 0.24);
@@ -105,7 +108,7 @@ export function useClipRoaming({
       const dx = pointer.x - position.x - width / 2;
       const dy = pointer.y - position.y - height / 2;
       const gap = Math.max(1, Math.hypot(dx, dy));
-      const attention = Math.min(gap / 86, 1, 290 / gap);
+      const attention = Math.min(gap / 86, 1, 350 / gap);
       travel.current.gaze = { x: dx / gap * attention, y: dy / gap * attention };
     }
 
@@ -134,10 +137,11 @@ export function useClipRoaming({
         const dx = pointer.x - target.x - width / 2;
         const dy = pointer.y - target.y - height / 2;
         const gap = Math.hypot(dx, dy);
-        if (gap > 64 && gap < 245) {
-          const pull = Math.sin(Math.PI * (gap - 64) / 181);
-          target.x += dx / gap * 52 * pull;
-          target.y += dy / gap * 52 * pull;
+        if (gap > pointerClearance && gap < pointerRange) {
+          const pull = Math.sin(Math.PI * (gap - pointerClearance) / (pointerRange - pointerClearance));
+          const reach = Math.min(pointerReach * pull, (gap - pointerClearance) * 0.78);
+          target.x += dx / gap * reach;
+          target.y += dy / gap * reach;
           pace *= 1 - 0.35 * pull;
         }
       }
@@ -149,8 +153,13 @@ export function useClipRoaming({
 
       const lastX = position.x;
       const lastY = position.y;
-      position.x = damp(lastX, clamp(target.x, left, right), 4.4, dt);
-      position.y = damp(lastY, clamp(target.y, top, bottom), 4.4, dt);
+      const dx = damp(lastX, clamp(target.x, left, right), 3.8, dt) - lastX;
+      const dy = damp(lastY, clamp(target.y, top, bottom), 3.8, dt) - lastY;
+      const step = Math.hypot(dx, dy);
+      const maxStep = (cruisingSpeed + 60) * dt;
+      const scale = step > maxStep ? maxStep / step : 1;
+      position.x += dx * scale;
+      position.y += dy * scale;
       element.style.translate = (position.x - anchor.x).toFixed(2) + "px " +
         (position.y - anchor.y).toFixed(2) + "px";
       travel.current.x = clamp((position.x - lastX) / (dt * 130), -1, 1);
