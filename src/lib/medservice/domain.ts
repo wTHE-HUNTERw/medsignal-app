@@ -121,24 +121,25 @@ export function cleanText(value: string): string {
 }
 
 const criticalPatterns: [string, RegExp][] = [
-  ['SMOKE_OR_FIRE', /\b(humo|smoke|fuego|fire|llamas|incendio)\b/],
-  ['EXPLOSION', /\b(explot\w*|explosion\w*|estall\w*|explod\w*|tron[oó]|revent\w*)\b/],
+  ['SMOKE_OR_FIRE', /\b(humo|humea\w*|smoke|fuego|fire|llamas|flamazo|incendi\w*|se quemo|se esta quemando)\b/],
+  ['EXPLOSION', /\b(explot\w*|explosion\w*|estall\w*|explod\w*|tron[oó]|revent\w*|corto ?circuito)\b/],
+  ['PERSON_AT_RISK', /\b(nos (?:vamos a )?mor\w*|nos muri\w*|se (?:esta|estan|va|van) (?:a )?mori\w*|vamos a morir|personas? (?:herid|lesionad|atrapad|inconscient)\w*|herid[oa]s|lesionad[oa]s?|lastimad[oa]s?|quemaduras?|inconscient\w*|no respira|sin signos vitales|desmay\w*|emergencia|auxilio|ayuda urgente)\b/],
   ['BURNING_SMELL', /\b(quemad[oa]|burning (?:odor|odour|smell)|olor a quemado)\b/],
   ['ELECTRICAL_SHOCK', /\b(descarga electrica|electrocut\w*|electric shock|chispas|sparks)\b/],
   ['DAMAGE_OR_INJURY', /\b(dano fisico|carcasa rota|cable expuesto|lesion\w*|injur\w*|herid[oa]|incidente grave)\b/],
   ['UNEXPECTED_HEAT', /\b(se calento|sobrecalent\w*|calentamiento|recalent\w*|componentes derretidos|overheat\w*|unexpected heat)\b/],
   ['EXPOSED_CONDUCTOR', /\b(conductor(?:es)? expuest[oa]s?|cables? pelad[oa]s?|exposed (?:conductors?|wires?))\b/],
   ['FLUID_INGRESS', /\b((?:entro|ingreso) (?:agua|liquido)|(?:entrada|ingreso|filtracion) de (?:agua|liquido)|fluid ingress|liquid ingress)\b/],
-  ['DEATH_OR_SERIOUS_DETERIORATION', /\b(falleci[om]\w*|muerte|death|deterioro grave|serious deterioration)\b/],
+  ['DEATH_OR_SERIOUS_DETERIORATION', /\b(falleci\w*|muerte|muert[oa]s?|murio|murieron|morimos|morir\w*|death|deterioro grave|serious deterioration)\b/],
   ['DANGEROUS_BEHAVIOR', /\b(comportamiento peligroso|se movio sol[oa]|alarmas? inesperadas?|activacion inesperada|dangerous behavior|unexpected alarm)\b/],
   ['SAFETY_CRITICAL_FUNCTION', /\b(?:fall[oa]|perdida) de (?:una |la )?funcion critica de seguridad\b/],
   ['SAFE_USE_QUERY', /\b(es seguro (?:seguir )?(?:usando|usar|utilizar)|seguro para seguir usando|seguimos usando|can (?:we|i) keep using)\b/],
 ];
 
 function isNegated(prefix: string) {
-  const absent = /\b(?:sin|no hay|no hubo|no tiene|no sale|no huele a|ausencia de|no se (?:vio|observo|detecta|detecto|detectaron))\s+(.*)$/.exec(prefix);
+  const absent = /\b(?:sin|no hay|no hubo|no tiene|no sale|no huele a|ausencia de|nadie (?:esta |salio |resulto |quedo )?|ningun\w* (?:persona )?(?:esta |salio |resulto |quedo )?|no se (?:vio|observo|detecta|detecto|detectaron))\s*(.*)$/.exec(prefix);
   // A direct denial may enumerate several symptoms with a comma or "ni".
-  return absent && /^(?:(?:olor|olores|humo|fuego|chispas|descarga electrica|calentamiento|calor|lesiones?|liquido|agua|danos?)\s*(?:,\s*|ni\s+|y\s+))*$/
+  return absent && /^(?:(?:olor|olores|humo|fuego|llamas|chispas|descarga electrica|calentamiento|calor|lesiones?|liquido|agua|danos?|explosion|heridos?|lesionados?|lastimados?|muertos?|fallecidos?|personas? heridas?)\s*(?:,\s*|ni\s+|y\s+))*$/
     .test(absent[1]!.trimStart());
 }
 
