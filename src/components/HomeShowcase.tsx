@@ -315,22 +315,22 @@ export function HomeShowcase({
       >
         <div
           data-guide="home-lookup"
-          className="mx-auto max-w-7xl rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-900/8 sm:p-7"
+          className="mx-auto max-w-7xl rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-900/8 sm:p-7 dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/35"
         >
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
             <div>
               <h2
                 id="quick-lookup-heading"
-                className="font-display text-2xl font-bold text-brand-navy sm:text-3xl"
+                className="font-display text-2xl font-bold text-brand-navy sm:text-3xl dark:text-slate-100"
               >
                 Identificar equipo al instante
               </h2>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                 Consulta el historial o abre un reporte técnico por número de serie o enlace QR.
               </p>
             </div>
             <div
-              className="inline-flex w-full flex-wrap rounded-xl border border-slate-200 bg-surface-studio p-1 sm:w-auto"
+              className="inline-flex w-full flex-wrap rounded-xl border border-slate-200 bg-surface-studio p-1 sm:w-auto dark:border-slate-700"
               role="group"
               aria-label="Método de identificación"
             >
@@ -340,8 +340,8 @@ export function HomeShowcase({
                 onClick={() => switchLookupMode("serial")}
                 className={`min-h-11 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
                   lookupMode === "serial"
-                    ? "bg-white text-brand-cobalt shadow-xs"
-                    : "text-slate-700 hover:text-brand-navy"
+                    ? "bg-white text-brand-cobalt shadow-xs dark:bg-slate-800 dark:text-blue-300"
+                    : "text-slate-700 hover:text-brand-navy dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Número de serie
@@ -352,8 +352,8 @@ export function HomeShowcase({
                 onClick={() => switchLookupMode("qr")}
                 className={`min-h-11 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
                   lookupMode === "qr"
-                    ? "bg-white text-brand-cobalt shadow-xs"
-                    : "text-slate-700 hover:text-brand-navy"
+                    ? "bg-white text-brand-cobalt shadow-xs dark:bg-slate-800 dark:text-blue-300"
+                    : "text-slate-700 hover:text-brand-navy dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Código o enlace QR
@@ -413,18 +413,20 @@ export function HomeShowcase({
           </form>
 
           {demo && (
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 text-sm text-slate-600">
-              <span className="font-medium text-slate-700">Accesos rápidos demo:</span>
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-300">
+              <span className="font-medium text-slate-700 dark:text-slate-200">
+                Accesos rápidos demo:
+              </span>
               <button
                 type="button"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-slate-300 bg-surface-studio px-3 py-1 font-mono text-xs font-semibold text-brand-navy transition-colors hover:border-brand-cobalt hover:text-brand-cobalt"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-slate-300 bg-surface-studio px-3 py-1 font-mono text-xs font-semibold text-brand-navy transition-colors hover:border-brand-cobalt hover:text-brand-cobalt dark:border-slate-700 dark:text-slate-100 dark:hover:border-blue-400 dark:hover:text-blue-300"
                 onClick={() => onNavigate(`/serie/${demoSerial}`)}
               >
                 Usar serie demo: {demoSerial}
               </button>
               <button
                 type="button"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-slate-300 bg-surface-studio px-3 py-1 text-xs font-semibold text-brand-navy transition-colors hover:border-brand-cobalt hover:text-brand-cobalt"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-slate-300 bg-surface-studio px-3 py-1 text-xs font-semibold text-brand-navy transition-colors hover:border-brand-cobalt hover:text-brand-cobalt dark:border-slate-700 dark:text-slate-100 dark:hover:border-blue-400 dark:hover:text-blue-300"
                 onClick={() => onNavigate(demoQrPath)}
               >
                 <QrCode size={14} aria-hidden="true" /> Abrir QR demo
@@ -441,11 +443,11 @@ export function HomeShowcase({
         <div className="max-w-2xl">
           <h2
             id="workspaces-heading"
-            className="font-display text-4xl leading-tight font-bold text-brand-navy"
+            className="font-display text-4xl leading-tight font-bold text-brand-navy dark:text-slate-100"
           >
             Espacios de trabajo
           </h2>
-          <p className="mt-2 text-base text-slate-600">
+          <p className="mt-2 text-base text-slate-600 dark:text-slate-300">
             Elige la vista según tu rol dentro del hospital o del equipo de mantenimiento biomédico.
           </p>
         </div>
@@ -453,20 +455,22 @@ export function HomeShowcase({
         <div className="mt-6 grid gap-6 md:grid-cols-2">
           <article
             data-guide="home-hospital-card"
-            className="home-card flex flex-col rounded-2xl border border-slate-200 bg-white p-6"
+            className="home-card flex flex-col rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
           >
             <div className="flex items-center gap-3">
-              <span className="grid size-11 place-items-center rounded-xl bg-brand-cobalt/10 text-brand-cobalt">
+              <span className="grid size-11 place-items-center rounded-xl bg-brand-cobalt/10 text-brand-cobalt dark:bg-blue-500/15 dark:text-blue-300">
                 <Building2 size={22} aria-hidden="true" />
               </span>
               <div>
-                <h3 className="font-display text-2xl font-bold text-brand-navy">
+                <h3 className="font-display text-2xl font-bold text-brand-navy dark:text-slate-100">
                   Portal del hospital
                 </h3>
-                <p className="text-sm text-slate-600">Para personal clínico y biomédico en piso</p>
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  Para personal clínico y biomédico en piso
+                </p>
               </div>
             </div>
-            <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
+            <ul className="mt-5 space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
               <li>• Reporta fallas por QR o número de serie en segundos.</li>
               <li>• Adjunta fotografías del equipo sin datos de pacientes.</li>
               <li>• Da seguimiento al estado del caso, preguntas y recepción.</li>
@@ -480,22 +484,22 @@ export function HomeShowcase({
 
           <article
             data-guide="home-panel-card"
-            className="home-card flex flex-col rounded-2xl border border-slate-200 bg-white p-6"
+            className="home-card flex flex-col rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
           >
             <div className="flex items-center gap-3">
-              <span className="grid size-11 place-items-center rounded-xl bg-slate-900/8 text-brand-navy">
+              <span className="grid size-11 place-items-center rounded-xl bg-slate-900/8 text-brand-navy dark:bg-slate-800 dark:text-slate-100">
                 <Wrench size={22} aria-hidden="true" />
               </span>
               <div>
-                <h3 className="font-display text-2xl font-bold text-brand-navy">
+                <h3 className="font-display text-2xl font-bold text-brand-navy dark:text-slate-100">
                   Panel de servicio
                 </h3>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   Para coordinación, seguridad y técnicos asignados
                 </p>
               </div>
             </div>
-            <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
+            <ul className="mt-5 space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
               <li>• Revisa reportes entrantes y alertas P1 de seguridad.</li>
               <li>• Aprueba órdenes de trabajo, partes y diagnóstico estructurado.</li>
               <li>• Programa visitas técnicas y valida el cierre del servicio.</li>
@@ -518,24 +522,29 @@ export function HomeShowcase({
           <div className="max-w-2xl">
             <h2
               id="workflow-heading"
-              className="font-display text-4xl leading-tight font-bold text-brand-navy"
+              className="font-display text-4xl leading-tight font-bold text-brand-navy dark:text-slate-100"
             >
               Cómo funciona MedService
             </h2>
-            <p className="mt-2 text-base text-slate-600">
+            <p className="mt-2 text-base text-slate-600 dark:text-slate-300">
               Flujo estandarizado desde la identificación del equipo hasta el cierre confirmado.
             </p>
           </div>
           <ol className="mt-8 grid gap-6 md:grid-cols-3">
             {workflowSteps.map((item) => (
-              <li key={item.step} className="rounded-2xl border border-slate-200 bg-white p-6">
-                <span className="inline-flex rounded-lg bg-brand-cobalt/10 px-3 py-1 font-mono text-sm font-bold text-brand-cobalt">
+              <li
+                key={item.step}
+                className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+              >
+                <span className="inline-flex rounded-lg bg-brand-cobalt/10 px-3 py-1 font-mono text-sm font-bold text-brand-cobalt dark:bg-blue-500/15 dark:text-blue-300">
                   Paso {item.step}
                 </span>
-                <h3 className="mt-4 font-display text-2xl font-bold text-brand-navy">
+                <h3 className="mt-4 font-display text-2xl font-bold text-brand-navy dark:text-slate-100">
                   {item.title}
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.detail}</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  {item.detail}
+                </p>
               </li>
             ))}
           </ol>
@@ -551,11 +560,11 @@ export function HomeShowcase({
             <div>
               <h2
                 id="equipment-heading"
-                className="font-display text-4xl leading-tight font-bold text-brand-navy"
+                className="font-display text-4xl leading-tight font-bold text-brand-navy dark:text-slate-100"
               >
                 Equipos de demostración
               </h2>
-              <p className="mt-2 text-base text-slate-600">
+              <p className="mt-2 text-base text-slate-600 dark:text-slate-300">
                 Abre el formulario de un equipo por número de serie o enlace QR.
               </p>
             </div>
@@ -564,7 +573,7 @@ export function HomeShowcase({
           <div className="mt-6 grid gap-6 md:grid-cols-3">
             {demoEquipment.map((item) => (
               <article
-                className="home-card flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white"
+                className="home-card flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
                 key={item.id}
               >
                 <img
@@ -576,17 +585,19 @@ export function HomeShowcase({
                   className="aspect-[4/3] w-full bg-surface-studio object-contain p-4"
                 />
                 <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
-                  <span className="rounded-full bg-brand-cobalt/10 px-2.5 py-0.5 text-xs font-semibold text-brand-cobalt">
+                  <span className="rounded-full bg-brand-cobalt/10 px-2.5 py-0.5 text-xs font-semibold text-brand-cobalt dark:bg-blue-500/15 dark:text-blue-300">
                     Interactivo en demo
                   </span>
                 </div>
                 <div className="px-5 pt-2.5">
-                  <h3 className="font-display text-2xl font-bold text-brand-navy">{item.name}</h3>
-                  <p className="mt-1 text-sm text-slate-600">{item.label}</p>
+                  <h3 className="font-display text-2xl font-bold text-brand-navy dark:text-slate-100">
+                    {item.name}
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{item.label}</p>
                 </div>
-                <footer className="mt-auto border-t border-slate-100 px-5 py-4">
+                <footer className="mt-auto border-t border-slate-100 px-5 py-4 dark:border-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold text-slate-600">
+                    <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-400">
                       {item.serialNumber}
                     </span>
                     <div className="flex flex-wrap items-center gap-3">
@@ -600,7 +611,7 @@ export function HomeShowcase({
                       </button>
                       <button
                         type="button"
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-brand-navy transition-colors hover:bg-slate-100"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-brand-navy transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
                         aria-label={"Abrir QR de " + item.name}
                         onClick={() => onNavigate("/r/" + encode(item.qrToken))}
                       >
@@ -619,8 +630,12 @@ export function HomeShowcase({
         className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8"
         aria-label="Aviso de seguridad clínica"
       >
-        <div className="flex flex-wrap items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
-          <AlertTriangle className="mt-0.5 shrink-0 text-amber-800" size={20} aria-hidden="true" />
+        <div className="flex flex-wrap items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950 dark:border-amber-700/70 dark:bg-amber-950/45 dark:text-amber-100">
+          <AlertTriangle
+            className="mt-0.5 shrink-0 text-amber-800 dark:text-amber-300"
+            size={20}
+            aria-hidden="true"
+          />
           <div className="text-sm leading-relaxed">
             <p className="font-semibold">
               Aviso de seguridad: este portal coordina reportes de mantenimiento biomédico y no

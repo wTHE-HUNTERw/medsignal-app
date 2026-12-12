@@ -17,7 +17,7 @@
 @import "@fontsource/barlow-condensed/latin-800.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
  * Design system definition.
@@ -78,9 +78,32 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-surface-studio: var(--surface-studio);
 }
 
 :root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --surface-studio-light: #f3f5f8;
+  --surface-studio-dark: #0b1322;
+  --surface-studio: var(--surface-studio-light);
+
+  @media (prefers-color-scheme: dark) {
+    --surface-studio: var(--surface-studio-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --surface-studio: light-dark(var(--surface-studio-light), var(--surface-studio-dark));
+  }
+
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);
@@ -118,6 +141,7 @@
 
 .dark {
   color-scheme: dark;
+  --surface-studio: var(--surface-studio-dark);
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
   --card: oklch(0.208 0.042 265.755);
@@ -172,7 +196,6 @@
   --color-brand-cobalt: #003b8e;
   --color-brand-cobalt-hover: #002d6e;
   --color-brand-accent: #d91e2a;
-  --color-surface-studio: #f3f5f8;
 }
 
 /* MedService components (ported from the original app). */
@@ -180,30 +203,40 @@
   .action, .action-secondary, .action-danger {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-base leading-tight font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55;
   }
-  .action { @apply bg-brand-cobalt text-white hover:bg-brand-cobalt-hover; }
-  .action-secondary { @apply border border-slate-300 bg-white text-brand-navy hover:bg-slate-100; }
-  .action-danger { @apply border border-red-300 bg-white text-red-800 hover:bg-red-50; }
+  .action {
+    @apply bg-brand-cobalt text-white hover:bg-brand-cobalt-hover dark:bg-blue-600 dark:hover:bg-blue-500;
+  }
+  .action-secondary {
+    @apply border border-slate-300 bg-white text-brand-navy hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800;
+  }
+  .action-danger {
+    @apply border border-red-300 bg-white text-red-800 hover:bg-red-50 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-200 dark:hover:bg-red-950/80;
+  }
   .field {
-    @apply block w-full min-w-0 rounded-lg border border-slate-400 bg-white px-3 py-2.5 text-base leading-normal text-brand-navy placeholder:text-slate-500 transition-colors;
+    @apply block w-full min-w-0 rounded-lg border border-slate-400 bg-white px-3 py-2.5 text-base leading-normal text-brand-navy placeholder:text-slate-500 transition-colors dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400;
   }
   .field:is(:user-invalid, [aria-invalid='true']) {
-    @apply border-red-600 bg-red-50/60;
+    @apply border-red-600 bg-red-50/60 dark:border-red-500 dark:bg-red-950/40;
   }
   .field:not(:placeholder-shown):user-valid {
-    @apply border-emerald-700;
+    @apply border-emerald-700 dark:border-emerald-500;
   }
   .field-hint {
-    @apply block text-sm font-normal text-slate-600;
+    @apply block text-sm font-normal text-slate-600 dark:text-slate-400;
   }
   .field-error {
-    @apply hidden items-center gap-1.5 text-sm font-medium text-red-700;
+    @apply hidden items-center gap-1.5 text-sm font-medium text-red-700 dark:text-red-400;
   }
   .field:is(:user-invalid, [aria-invalid='true']) + .field-error,
   .field-error[data-visible='true'] {
     @apply flex;
   }
-  .field-label { @apply block space-y-1.5 text-base font-semibold text-brand-navy; }
-  .text-link { @apply font-semibold text-brand-cobalt underline decoration-transparent underline-offset-4 hover:decoration-current; }
+  .field-label {
+    @apply block space-y-1.5 text-base font-semibold text-brand-navy dark:text-slate-100;
+  }
+  .text-link {
+    @apply font-semibold text-brand-cobalt underline decoration-transparent underline-offset-4 hover:decoration-current dark:text-blue-400;
+  }
   .home-hero-grid {
     background-image:
       radial-gradient(circle at 80% 20%, rgb(59 130 246 / 0.16), transparent 52%),
@@ -216,7 +249,7 @@
     transition: border-color 180ms ease, box-shadow 180ms ease;
   }
   .home-card:hover {
-    @apply border-slate-300 shadow-md shadow-slate-900/5;
+    @apply border-slate-300 shadow-md shadow-slate-900/5 dark:border-slate-700 dark:shadow-black/40;
   }
   .mascot-stage {
     perspective: 640px;
@@ -233,6 +266,9 @@
   }
   .guide-spotlight {
     box-shadow: 0 0 0 4px rgb(0 59 142 / 0.22), 0 0 24px rgb(0 59 142 / 0.2);
+  }
+  .dark .guide-spotlight {
+    box-shadow: 0 0 0 4px rgb(96 165 250 / 0.35), 0 0 24px rgb(59 130 246 / 0.35);
   }
   @media (prefers-reduced-motion: no-preference) {
     .home-card {
@@ -314,14 +350,30 @@
     font-family: var(--font-sans);
     color: #0f172a;
     background-color: #ffffff;
+    accent-color: #003b8e;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
+
+    @supports (color: light-dark(white, black)) {
+      color: light-dark(#0f172a, #f1f5f9);
+      background-color: light-dark(#ffffff, #060d19);
+      accent-color: light-dark(#003b8e, #60a5fa);
+    }
+  }
+
+  html.dark {
+    color: #f1f5f9;
+    background-color: #060d19;
   }
 
   :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
     outline: 2px solid #003b8e;
     outline-offset: 2px;
+  }
+
+  .dark :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline-color: #60a5fa;
   }
 
   .focus-ring-light:focus-visible {

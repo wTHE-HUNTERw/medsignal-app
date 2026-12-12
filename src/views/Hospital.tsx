@@ -190,7 +190,7 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
                 </button>
               </div>
               {demo && (
-                <div className="space-y-3 border-t border-slate-100 pt-4">
+                <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
                   <div className="space-y-1.5">
                     <label htmlFor={demoSelectId} className="field-label">
                       Equipo de demostración
@@ -238,10 +238,14 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
               {triageTips.map((tip) => (
                 <div
                   key={tip.title}
-                  className="rounded-xl border border-slate-200 bg-surface-studio/70 p-3.5"
+                  className="rounded-xl border border-slate-200 bg-surface-studio/70 p-3.5 dark:border-slate-800"
                 >
-                  <p className="text-sm font-bold text-brand-navy">{tip.title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{tip.detail}</p>
+                  <p className="text-sm font-bold text-brand-navy dark:text-slate-100">
+                    {tip.title}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    {tip.detail}
+                  </p>
                 </div>
               ))}
             </div>
@@ -253,31 +257,31 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
           title="Mis reportes"
           subtitle="Casos abiertos en esta pestaña o consulta directa con ID."
           badge={
-            <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy">
+            <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy dark:border-slate-700 dark:text-slate-100">
               {tracked.length}
             </span>
           }
         >
           {tracked.length ? (
-            <ul className="divide-y divide-slate-200">
+            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
               {tracked.map((item) => (
                 <li key={item.id} className="py-2.5">
                   <button
                     type="button"
-                    className="group flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-blue-50"
+                    className="group flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-blue-50 dark:hover:bg-blue-950/50"
                     onClick={() => onNavigate(`/casos/${item.id}`)}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block font-mono text-sm font-semibold text-brand-cobalt">
+                      <span className="block font-mono text-sm font-semibold text-brand-cobalt dark:text-blue-400">
                         {item.ref}
                       </span>
-                      <span className="block truncate font-mono text-xs text-slate-500">
+                      <span className="block truncate font-mono text-xs text-slate-500 dark:text-slate-400">
                         {item.id}
                       </span>
                     </span>
                     <ArrowRight
                       size={16}
-                      className="shrink-0 text-slate-400 group-hover:text-brand-cobalt"
+                      className="shrink-0 text-slate-400 group-hover:text-brand-cobalt dark:group-hover:text-blue-300"
                       aria-hidden="true"
                     />
                   </button>
@@ -285,13 +289,13 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
               ))}
             </ul>
           ) : (
-            <p className="rounded-xl border border-dashed border-slate-300 bg-surface-studio/50 p-4 text-sm text-slate-600">
+            <p className="rounded-xl border border-dashed border-slate-300 bg-surface-studio/50 p-4 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
               Los reportes que crees en esta pestaña aparecen aquí para acceso rápido.
             </p>
           )}
 
           <form
-            className="mt-5 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4"
+            className="mt-5 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-800"
             onSubmit={(event) => {
               event.preventDefault();
               const value = String(new FormData(event.currentTarget).get("id")).trim();
@@ -363,16 +367,16 @@ function PhotoField({
         />
       </label>
       <Feedback message={error} />
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-slate-600 dark:text-slate-400">
         La fotografía queda disponible para el personal técnico. Describe también la falla por
         escrito: el análisis automático utiliza únicamente el texto del reporte.
       </p>
       {selected && (
-        <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-surface-studio p-3 text-sm">
+        <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-surface-studio p-3 text-sm dark:border-slate-700 dark:text-slate-100">
           <input
             type="checkbox"
             required
-            className="mt-0.5 size-4 accent-brand-cobalt"
+            className="mt-0.5 size-4 accent-brand-cobalt dark:accent-blue-400"
             onChange={(event) => onConfirm(event.target.checked)}
           />
           <span>
@@ -476,7 +480,7 @@ export function Report({
       )}
       {device && (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.62fr)]">
-          <p className="rounded-xl border border-slate-200 bg-white p-3.5 text-brand-navy lg:hidden">
+          <p className="rounded-xl border border-slate-200 bg-white p-3.5 text-brand-navy lg:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
             <span className="font-semibold">{device.model}</span> ·{" "}
             <span className="font-mono text-sm">{device.serialNumber}</span>
           </p>
@@ -493,7 +497,7 @@ export function Report({
                   <label htmlFor={descId} className="field-label">
                     ¿Qué ocurrió?
                   </label>
-                  <span className="font-mono text-xs text-slate-500">
+                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                     {description.length} / 4000
                   </span>
                 </div>
@@ -544,14 +548,14 @@ export function Report({
             </Panel>
 
             <Panel title="Resumen previo al envío">
-              <ul className="space-y-2.5 text-sm text-slate-700">
+              <ul className="space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
                 <li className="flex items-center justify-between gap-2">
                   <span>Descripción escrita</span>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       description.trim()
-                        ? "bg-emerald-100 text-emerald-900"
-                        : "bg-slate-100 text-slate-700"
+                        ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-200"
+                        : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                     }`}
                   >
                     {description.trim() ? "Lista" : photo ? "Opcional con foto" : "Pendiente"}
@@ -559,7 +563,7 @@ export function Report({
                 </li>
                 <li className="flex items-center justify-between gap-2">
                   <span>Fotografía adjunta</span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     {photo ? formatBytes(photo.size) : "Sin adjunto"}
                   </span>
                 </li>
@@ -569,8 +573,8 @@ export function Report({
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                         confirmed
-                          ? "bg-emerald-100 text-emerald-900"
-                          : "bg-amber-100 text-amber-950"
+                          ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-200"
+                          : "bg-amber-100 text-amber-950 dark:bg-amber-950/70 dark:text-amber-200"
                       }`}
                     >
                       {confirmed ? "Confirmada" : "Requerida"}
@@ -743,8 +747,8 @@ export function Tracking({
       {data && (
         <div className="space-y-6">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-guide="tracking-summary">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
                 Estado y prioridad
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -753,44 +757,48 @@ export function Tracking({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
                 Registro y actualización
               </p>
-              <p className="mt-2 text-sm font-semibold text-brand-navy">
+              <p className="mt-2 text-sm font-semibold text-brand-navy dark:text-slate-100">
                 Creado: {dateLabel(data.createdAt, data.device.timezone)}
               </p>
-              <p className="mt-0.5 text-xs text-slate-600">
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                 Último cambio: {dateLabel(data.updatedAt, data.device.timezone)}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
                 Visita técnica
               </p>
               {data.schedule ? (
-                <p className="mt-2 text-sm font-semibold text-brand-navy">
+                <p className="mt-2 text-sm font-semibold text-brand-navy dark:text-slate-100">
                   {dateLabel(data.schedule.start, data.device.timezone)}
                 </p>
               ) : (
-                <p className="mt-2 text-sm text-slate-600">Pendiente de programación</p>
+                <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                  Pendiente de programación
+                </p>
               )}
               {data.customerReceivedAt && (
-                <p className="mt-0.5 text-xs font-medium text-emerald-800">Recepción confirmada</p>
+                <p className="mt-0.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                  Recepción confirmada
+                </p>
               )}
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
                 Evidencia y seguridad
               </p>
-              <p className="mt-2 text-sm font-semibold text-brand-navy">
+              <p className="mt-2 text-sm font-semibold text-brand-navy dark:text-slate-100">
                 {data.attachments.length}{" "}
                 {data.attachments.length === 1 ? "fotografía" : "fotografías"}
               </p>
               <p
-                className={`mt-0.5 text-xs font-medium ${data.safetyEscalated ? "text-red-800" : "text-slate-600"}`}
+                className={`mt-0.5 text-xs font-medium ${data.safetyEscalated ? "text-red-800 dark:text-red-300" : "text-slate-600 dark:text-slate-400"}`}
               >
                 {data.safetyEscalated
                   ? "Escalamiento de seguridad P1 activo"
@@ -799,17 +807,19 @@ export function Tracking({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-brand-navy">Progreso de atención</p>
+              <p className="text-sm font-semibold text-brand-navy dark:text-slate-100">
+                Progreso de atención
+              </p>
               {activeSafety(data.status) && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-100 px-3 py-0.5 text-xs font-semibold text-red-900">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-100 px-3 py-0.5 text-xs font-semibold text-red-900 dark:border-red-800/80 dark:bg-red-950/70 dark:text-red-200">
                   <ShieldAlert size={14} aria-hidden="true" /> Programación detenida por revisión de
                   seguridad
                 </span>
               )}
               {data.status === "CANCELLED" && (
-                <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-0.5 text-xs font-semibold text-slate-700">
+                <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-0.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                   Caso cancelado
                 </span>
               )}
@@ -823,17 +833,17 @@ export function Tracking({
                     key={item.label}
                     className={`rounded-xl border px-3 py-2.5 text-xs sm:text-sm ${
                       current
-                        ? "border-brand-cobalt bg-brand-cobalt/8 font-semibold text-brand-cobalt"
+                        ? "border-brand-cobalt bg-brand-cobalt/8 font-semibold text-brand-cobalt dark:border-blue-500 dark:bg-blue-500/15 dark:text-blue-300"
                         : done
-                          ? "border-emerald-200 bg-emerald-50 font-medium text-emerald-900"
-                          : "border-slate-200 bg-surface-studio/60 text-slate-600"
+                          ? "border-emerald-200 bg-emerald-50 font-medium text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
+                          : "border-slate-200 bg-surface-studio/60 text-slate-600 dark:border-slate-800 dark:text-slate-400"
                     }`}
                   >
                     <span className="flex items-center gap-1.5">
                       {done && <CheckCircle2 size={14} aria-hidden="true" />}
                       {item.short}
                     </span>
-                    <span className="mt-0.5 block text-xs font-normal text-slate-600">
+                    <span className="mt-0.5 block text-xs font-normal text-slate-600 dark:text-slate-400">
                       {item.label}
                     </span>
                   </li>
@@ -863,10 +873,10 @@ export function Tracking({
                 </div>
 
                 {data.schedule && (
-                  <div className="mt-4 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm text-emerald-950">
+                  <div className="mt-4 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100">
                     <CalendarClock
                       size={18}
-                      className="mt-0.5 shrink-0 text-emerald-800"
+                      className="mt-0.5 shrink-0 text-emerald-800 dark:text-emerald-300"
                       aria-hidden="true"
                     />
                     <div>
@@ -880,7 +890,7 @@ export function Tracking({
                 )}
 
                 {data.customerReceivedAt && (
-                  <p className="mt-4 rounded-xl border border-slate-200 bg-surface-studio p-3 text-sm text-brand-navy">
+                  <p className="mt-4 rounded-xl border border-slate-200 bg-surface-studio p-3 text-sm text-brand-navy dark:border-slate-800 dark:text-slate-100">
                     Recepción confirmada el{" "}
                     {dateLabel(data.customerReceivedAt, data.device.timezone)}.
                   </p>
@@ -905,15 +915,15 @@ export function Tracking({
 
                 {data.notifications.length > 0 && (
                   <div className="mt-4 space-y-2.5">
-                    <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                    <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
                       Notificaciones al hospital
                     </p>
                     {data.notifications.map((item) => (
                       <div
                         key={item.id}
-                        className="rounded-xl border border-blue-200 bg-blue-50/80 p-3.5 text-blue-950"
+                        className="rounded-xl border border-blue-200 bg-blue-50/80 p-3.5 text-blue-950 dark:border-blue-800/80 dark:bg-blue-950/50 dark:text-blue-100"
                       >
-                        <p className="text-xs font-medium text-blue-900">
+                        <p className="text-xs font-medium text-blue-900 dark:text-blue-300">
                           {dateLabel(item.at, data.device.timezone)}
                         </p>
                         <p className="mt-1 text-sm">{item.message}</p>
@@ -928,7 +938,7 @@ export function Tracking({
                 title="Conversación"
                 subtitle="Historial entre el personal del hospital, el agente de triaje y coordinación."
                 badge={
-                  <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy">
+                  <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy dark:border-slate-700 dark:text-slate-100">
                     {data.messages.length}
                   </span>
                 }
@@ -940,13 +950,13 @@ export function Tracking({
 
                 {answerToConfirm && (
                   <div
-                    className="mb-4 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5"
+                    className="mb-4 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 dark:border-blue-800/70 dark:bg-blue-950/40"
                     role="group"
                     aria-labelledby={`${replyId}-next-step`}
                   >
                     <p
                       id={`${replyId}-next-step`}
-                      className="text-sm font-semibold text-brand-navy"
+                      className="text-sm font-semibold text-brand-navy dark:text-slate-100"
                     >
                       ¿Te quedó clara la respuesta o quieres seguir con el agente?
                     </p>
@@ -978,7 +988,7 @@ export function Tracking({
 
                 {canSendReply && (
                   <form
-                    className="space-y-3 border-t border-slate-100 pt-4"
+                    className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800"
                     onSubmit={(event) => {
                       event.preventDefault();
                       void perform(async () => {
@@ -991,7 +1001,7 @@ export function Tracking({
                       <label htmlFor={replyId} className="field-label">
                         {data.question ? "Respuesta a la pregunta" : "Información adicional"}
                       </label>
-                      <span className="font-mono text-xs text-slate-500">
+                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
                         {reply.length} / 4000
                       </span>
                     </div>
@@ -1023,7 +1033,7 @@ export function Tracking({
                   title="Evidencia"
                   subtitle="Fotografías adjuntas disponibles para el equipo técnico."
                   badge={
-                    <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy">
+                    <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy dark:border-slate-700 dark:text-slate-100">
                       {data.attachments.length}
                     </span>
                   }
@@ -1033,7 +1043,7 @@ export function Tracking({
                       {data.attachments.map((file, index) => (
                         <li
                           key={file.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-surface-studio/70 px-3 py-2.5 text-sm"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-surface-studio/70 px-3 py-2.5 text-sm dark:border-slate-800"
                         >
                           <button
                             type="button"
@@ -1049,7 +1059,7 @@ export function Tracking({
                             <Download size={15} aria-hidden="true" />
                             Descargar fotografía {index + 1}
                           </button>
-                          <span className="font-mono text-xs text-slate-600">
+                          <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
                             {file.mimeType.replace("image/", "").toUpperCase()} ·{" "}
                             {formatBytes(file.size)}
                           </span>
@@ -1088,12 +1098,12 @@ export function Tracking({
               {savedToken && (
                 <details
                   data-guide="tracking-details"
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <summary className="cursor-pointer font-semibold text-brand-navy">
+                  <summary className="cursor-pointer font-semibold text-brand-navy dark:text-slate-100">
                     Datos de seguimiento
                   </summary>
-                  <p className="mt-3 break-all font-mono text-xs text-slate-600">
+                  <p className="mt-3 break-all font-mono text-xs text-slate-600 dark:text-slate-400">
                     ID del caso: {id}
                   </p>
                   <label className="field-label mt-3">

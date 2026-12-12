@@ -140,8 +140,11 @@ function DraftForm({
   const proposedEnd = data.order?.scheduledEnd;
 
   return (
-    <details className="border-t border-slate-200 pt-4" open={!data.order || undefined}>
-      <summary className="cursor-pointer font-semibold text-brand-navy">
+    <details
+      className="border-t border-slate-200 pt-4 dark:border-slate-800"
+      open={!data.order || undefined}
+    >
+      <summary className="cursor-pointer font-semibold text-brand-navy dark:text-slate-100">
         {data.order ? "Editar propuesta" : "Preparar orden de trabajo"}
       </summary>
       <div className="mt-3">
@@ -282,7 +285,7 @@ export function CaseActions({
           title="Orden de trabajo"
           badge={
             order && (
-              <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 text-xs font-semibold text-brand-navy">
+              <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 text-xs font-semibold text-brand-navy dark:border-slate-700 dark:text-slate-100">
                 {orderStatusNames[order.status]}
               </span>
             )
@@ -291,33 +294,33 @@ export function CaseActions({
           <div className="space-y-4">
             {order && (
               <>
-                <p className="font-semibold text-brand-navy">{order.summary}</p>
-                <p className="text-sm text-slate-700">{order.instructions}</p>
+                <p className="font-semibold text-brand-navy dark:text-slate-100">{order.summary}</p>
+                <p className="text-sm text-slate-700 dark:text-slate-300">{order.instructions}</p>
 
                 <dl className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
-                  <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5">
-                    <dt className="text-slate-500">Certificación</dt>
-                    <dd className="mt-0.5 wrap-anywhere font-mono font-semibold text-brand-navy">
+                  <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5 dark:border-slate-800">
+                    <dt className="text-slate-500 dark:text-slate-400">Certificación</dt>
+                    <dd className="mt-0.5 wrap-anywhere font-mono font-semibold text-brand-navy dark:text-slate-100">
                       {order.certification}
                     </dd>
                   </div>
-                  <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5">
-                    <dt className="text-slate-500">Técnico asignado</dt>
-                    <dd className="mt-0.5 wrap-anywhere font-mono font-semibold text-brand-navy">
+                  <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5 dark:border-slate-800">
+                    <dt className="text-slate-500 dark:text-slate-400">Técnico asignado</dt>
+                    <dd className="mt-0.5 wrap-anywhere font-mono font-semibold text-brand-navy dark:text-slate-100">
                       {order.technicianId}
                     </dd>
                   </div>
-                  <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5 sm:col-span-2">
-                    <dt className="text-slate-500">Ventana programada</dt>
-                    <dd className="mt-0.5 font-semibold text-brand-navy">
+                  <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5 sm:col-span-2 dark:border-slate-800">
+                    <dt className="text-slate-500 dark:text-slate-400">Ventana programada</dt>
+                    <dd className="mt-0.5 font-semibold text-brand-navy dark:text-slate-100">
                       {dateLabel(order.scheduledStart, data.device.timezone)} a{" "}
                       {dateLabel(order.scheduledEnd, data.device.timezone)}
                     </dd>
                   </div>
                   {order.approvedBy && (
-                    <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5 sm:col-span-2">
-                      <dt className="text-slate-500">Aprobada por</dt>
-                      <dd className="mt-0.5 wrap-anywhere font-mono font-semibold text-brand-navy">
+                    <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5 sm:col-span-2 dark:border-slate-800">
+                      <dt className="text-slate-500 dark:text-slate-400">Aprobada por</dt>
+                      <dd className="mt-0.5 wrap-anywhere font-mono font-semibold text-brand-navy dark:text-slate-100">
                         {order.approvedBy}
                       </dd>
                     </div>
@@ -326,11 +329,13 @@ export function CaseActions({
 
                 {order.partNumbers.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="font-semibold text-slate-600">Repuestos:</span>
+                    <span className="font-semibold text-slate-600 dark:text-slate-400">
+                      Repuestos:
+                    </span>
                     {order.partNumbers.map((part) => (
                       <span
                         key={part}
-                        className="rounded-md border border-slate-200 bg-surface-studio px-2 py-0.5 font-mono text-brand-navy"
+                        className="rounded-md border border-slate-200 bg-surface-studio px-2 py-0.5 font-mono text-brand-navy dark:border-slate-700 dark:text-slate-100"
                       >
                         {part}
                       </span>
@@ -340,11 +345,13 @@ export function CaseActions({
 
                 {order.tools.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="font-semibold text-slate-600">Herramientas:</span>
+                    <span className="font-semibold text-slate-600 dark:text-slate-400">
+                      Herramientas:
+                    </span>
                     {order.tools.map((tool) => (
                       <span
                         key={tool}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700"
+                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       >
                         {tool}
                       </span>
@@ -426,21 +433,23 @@ export function CaseActions({
                   </ActionForm>
                 )}
                 {order.resolution && (
-                  <div className="space-y-2 rounded-xl border border-slate-200 bg-surface-studio/70 p-3.5 text-sm">
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-surface-studio/70 p-3.5 text-sm dark:border-slate-800">
                     <div>
-                      <p className="font-semibold text-brand-navy">Hallazgos</p>
-                      <p className="whitespace-pre-wrap wrap-anywhere text-slate-700">
+                      <p className="font-semibold text-brand-navy dark:text-slate-100">Hallazgos</p>
+                      <p className="whitespace-pre-wrap wrap-anywhere text-slate-700 dark:text-slate-300">
                         {order.resolution.findings}
                       </p>
                     </div>
                     <div>
-                      <p className="font-semibold text-brand-navy">Acciones realizadas</p>
-                      <p className="whitespace-pre-wrap wrap-anywhere text-slate-700">
+                      <p className="font-semibold text-brand-navy dark:text-slate-100">
+                        Acciones realizadas
+                      </p>
+                      <p className="whitespace-pre-wrap wrap-anywhere text-slate-700 dark:text-slate-300">
                         {order.resolution.actions}
                       </p>
                     </div>
                     {order.resolution.usedParts.length > 0 && (
-                      <p className="text-xs text-slate-700">
+                      <p className="text-xs text-slate-700 dark:text-slate-300">
                         <span className="font-semibold">Repuestos utilizados:</span>{" "}
                         {order.resolution.usedParts.join(", ")}
                       </p>
@@ -449,8 +458,10 @@ export function CaseActions({
                       order.resolution.report !== order.resolution.findings &&
                       order.resolution.report !== order.resolution.actions && (
                         <div>
-                          <p className="font-semibold text-brand-navy">Reporte técnico</p>
-                          <p className="whitespace-pre-wrap wrap-anywhere text-slate-700">
+                          <p className="font-semibold text-brand-navy dark:text-slate-100">
+                            Reporte técnico
+                          </p>
+                          <p className="whitespace-pre-wrap wrap-anywhere text-slate-700 dark:text-slate-300">
                             {order.resolution.report}
                           </p>
                         </div>
@@ -477,7 +488,7 @@ export function CaseActions({
           title="Aprobaciones"
           badge={
             pending.length > 0 && (
-              <span className="rounded-full border border-amber-200 bg-amber-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-950">
+              <span className="rounded-full border border-amber-200 bg-amber-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/70 dark:text-amber-200">
                 {pending.length} pendiente{pending.length === 1 ? "" : "s"}
               </span>
             )
@@ -487,22 +498,22 @@ export function CaseActions({
             {pending.map((approval) => (
               <section
                 key={approval.id}
-                className="border-b border-slate-200 pb-4 last:border-0 last:pb-0"
+                className="border-b border-slate-200 pb-4 last:border-0 last:pb-0 dark:border-slate-800"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold text-brand-navy">
+                  <h3 className="font-semibold text-brand-navy dark:text-slate-100">
                     {approvalNames[approval.action]}
                   </h3>
-                  <span className="text-xs text-slate-600">
+                  <span className="text-xs text-slate-600 dark:text-slate-400">
                     {dateLabel(approval.requestedAt, data.device.timezone)}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                   Solicitado por <span className="font-mono">{approval.requestedBy}</span>
                 </p>
                 {approval.action === "CUSTOMER_UPDATE" &&
                   typeof approval.payload["message"] === "string" && (
-                    <p className="mt-2 whitespace-pre-wrap wrap-anywhere rounded-lg bg-surface-studio p-2.5 text-sm text-slate-700">
+                    <p className="mt-2 whitespace-pre-wrap wrap-anywhere rounded-lg bg-surface-studio p-2.5 text-sm text-slate-700 dark:text-slate-300">
                       {approval.payload["message"]}
                     </p>
                   )}
@@ -510,7 +521,7 @@ export function CaseActions({
                   typeof approval.payload["technicianId"] === "string" &&
                   typeof approval.payload["scheduledStart"] === "string" &&
                   typeof approval.payload["scheduledEnd"] === "string" && (
-                    <p className="mt-2 text-sm text-slate-700">
+                    <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
                       Técnico {approval.payload["technicianId"]} ·{" "}
                       {dateLabel(approval.payload["scheduledStart"], data.device.timezone)} a{" "}
                       {dateLabel(approval.payload["scheduledEnd"], data.device.timezone)}
@@ -550,33 +561,35 @@ export function CaseActions({
               ))}
 
             {decided.length > 0 && (
-              <details className="border-t border-slate-200 pt-3">
-                <summary className="cursor-pointer text-sm font-semibold text-brand-navy">
+              <details className="border-t border-slate-200 pt-3 dark:border-slate-800">
+                <summary className="cursor-pointer text-sm font-semibold text-brand-navy dark:text-slate-100">
                   Historial de aprobaciones ({decided.length})
                 </summary>
                 <ul className="mt-3 space-y-2.5">
                   {decided.map((item) => (
                     <li
                       key={item.id}
-                      className="rounded-lg border border-slate-200 bg-surface-studio/60 p-3 text-xs"
+                      className="rounded-lg border border-slate-200 bg-surface-studio/60 p-3 text-xs dark:border-slate-800"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-brand-navy">
+                        <span className="font-semibold text-brand-navy dark:text-slate-100">
                           {approvalNames[item.action]}
                         </span>
-                        <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 font-semibold text-slate-700">
+                        <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                           {approvalStatusNames[item.status]}
                         </span>
                       </div>
                       {item.reviewerId && (
-                        <p className="mt-1 text-slate-600">
+                        <p className="mt-1 text-slate-600 dark:text-slate-400">
                           Revisó <span className="font-mono">{item.reviewerId}</span>
                           {item.decidedAt
                             ? ` · ${dateLabel(item.decidedAt, data.device.timezone)}`
                             : ""}
                         </p>
                       )}
-                      {item.reason && <p className="mt-1 text-slate-700">{item.reason}</p>}
+                      {item.reason && (
+                        <p className="mt-1 text-slate-700 dark:text-slate-300">{item.reason}</p>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -623,10 +636,10 @@ export function CaseActions({
           title="Gestión del caso"
           subtitle="Herramientas de coordinación para seguimiento y prioridad."
         >
-          <div className="space-y-4 divide-y divide-slate-200">
+          <div className="space-y-4 divide-y divide-slate-200 dark:divide-slate-800">
             {["INTAKE", "NEEDS_INFORMATION", "TRIAGED", "NEEDS_REVIEW"].includes(data.status) && (
               <details className="pb-3">
-                <summary className="cursor-pointer font-semibold text-brand-navy">
+                <summary className="cursor-pointer font-semibold text-brand-navy dark:text-slate-100">
                   Pedir información
                 </summary>
                 <div className="mt-3">
@@ -651,7 +664,7 @@ export function CaseActions({
             )}
 
             <details className="pb-3">
-              <summary className="cursor-pointer font-semibold text-brand-navy">
+              <summary className="cursor-pointer font-semibold text-brand-navy dark:text-slate-100">
                 Ajustar prioridad o escalar
               </summary>
               <div className="mt-3">
@@ -681,7 +694,7 @@ export function CaseActions({
             </details>
 
             <details className="pb-3">
-              <summary className="cursor-pointer font-semibold text-brand-navy">
+              <summary className="cursor-pointer font-semibold text-brand-navy dark:text-slate-100">
                 Actualización para el hospital
               </summary>
               <div className="mt-3 space-y-3">
@@ -745,7 +758,7 @@ export function CaseActions({
               "SCHEDULED",
             ].includes(data.status) && (
               <details>
-                <summary className="cursor-pointer font-semibold text-red-800">
+                <summary className="cursor-pointer font-semibold text-red-800 dark:text-red-400">
                   Cancelar caso
                 </summary>
                 <div className="mt-3">
@@ -773,7 +786,7 @@ export function CaseActions({
         <Panel
           title="Evidencia del caso"
           badge={
-            <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy">
+            <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy dark:border-slate-700 dark:text-slate-100">
               {data.attachments.length}
             </span>
           }
@@ -783,7 +796,7 @@ export function CaseActions({
             {data.attachments.map((file, index) => (
               <li
                 key={file.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-surface-studio/70 px-3 py-2.5 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-surface-studio/70 px-3 py-2.5 text-sm dark:border-slate-800"
               >
                 <button
                   type="button"
@@ -798,7 +811,7 @@ export function CaseActions({
                   <Download size={15} aria-hidden="true" />
                   Descargar fotografía {index + 1}
                 </button>
-                <span className="font-mono text-xs text-slate-600">
+                <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
                   {file.mimeType.replace("image/", "").toUpperCase()} · {formatBytes(file.size)}
                 </span>
               </li>
