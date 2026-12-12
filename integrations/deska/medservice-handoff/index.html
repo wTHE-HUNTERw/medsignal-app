@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MedService · Pase de guardia</title>
+    <link rel="stylesheet" href="app.css" />
+    <script src="/__deska/sdk.js"></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="header">
+        <img src="icon.svg" alt="" class="header-icon" />
+        <div>
+          <h1 class="header-title">MedService · Pase de guardia</h1>
+          <p class="header-sub">Resumen de expediente sintético · Acción MCP <code>resumir_expediente</code></p>
+        </div>
+      </header>
+
+      <p class="snapshot-note" role="note">
+        Instantánea local importada manualmente. No consulta MedService en vivo ni modifica expedientes.
+      </p>
+
+      <section class="card" aria-label="Importación de bitácora">
+        <div class="actions-row">
+          <label class="file-btn">
+            Importar bitácora JSON
+            <input id="audit-file" type="file" accept=".json,application/json" />
+          </label>
+          <button id="clear-btn" class="btn-secondary" type="button" disabled>
+            Borrar expediente
+          </button>
+        </div>
+        <p class="hint">
+          Usa únicamente un archivo sintético descargado con <strong>Descargar bitácora</strong> (máx. 1 MiB, sin datos de pacientes).
+        </p>
+        <p id="feedback" class="feedback" role="status" hidden></p>
+      </section>
+
+      <section class="card" aria-label="Estado del expediente">
+        <p id="empty-state" class="empty">
+          Aún no hay ningún expediente importado. Selecciona una bitácora JSON para mostrar qué queda pendiente y habilitar la lectura desde tareas de Deska.
+        </p>
+
+        <div id="summary-card" hidden>
+          <dl class="grid">
+            <div class="field">
+              <dt>Folio</dt>
+              <dd id="val-folio" class="mono">—</dd>
+            </div>
+            <div class="field">
+              <dt>Estado</dt>
+              <dd id="val-status">—</dd>
+            </div>
+            <div class="field">
+              <dt>Prioridad</dt>
+              <dd><span id="val-priority" class="pill pill-neutral">—</span></dd>
+            </div>
+            <div class="field">
+              <dt>Señales de seguridad</dt>
+              <dd><span id="val-signals" class="pill pill-neutral">0</span></dd>
+            </div>
+            <div class="field field-full">
+              <dt>Aprobaciones pendientes</dt>
+              <dd id="val-approvals" class="pill-list"></dd>
+            </div>
+            <div class="field field-full">
+              <dt>Siguiente paso sugerido</dt>
+              <dd id="val-next-step"></dd>
+            </div>
+            <div class="field field-full">
+              <dt>Importado en</dt>
+              <dd id="val-imported-at" class="muted"></dd>
+            </div>
+          </dl>
+        </div>
+
+        <p class="footer-note">
+          Solo se guardan folio, estado, prioridad, tipos pendientes y conteo de señales en <code>deska.storage</code>.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

@@ -42,6 +42,19 @@ Los reportes de la demo se guardan en una bandeja compartida. Para probar sin cr
 
 El servidor comprueba primero las señales de peligro. Para otros reportes, Gemini puede extraer datos del texto filtrado. Si faltan datos, el agente hace hasta dos preguntas y deja lo que siga pendiente para revisión humana. [Ver las reglas y sus pruebas →](docs/arquitectura.md)
 
+## Integración con Deska (panel comunitario y acción MCP)
+
+El panel comunitario aislado [MedService · Pase de guardia](integrations/deska/medservice-handoff) importa un archivo JSON de bitácora exportado desde MedService Agent, muestra una instantánea mínima de qué queda pendiente y expone la acción MCP de solo lectura `resumir_expediente` (`sdk: 8`).
+
+1. **Cargar el panel en Deska:** abre Deska de escritorio (`>= 1.26.0`), ve a **Marketplace → Tuyos → Mis paneles → Crear un panel → Cargar una carpeta** y selecciona **únicamente** la carpeta `integrations/deska/medservice-handoff` (no la raíz del repositorio).
+2. **Obtener un JSON de demo:** en MedService Agent crea un reporte sintético (por ejemplo con `UG2-001847`), entra al [panel de servicio](https://bright-start-project-collective.lovable.app/panel) con el perfil **Seguridad** (`demo-seguridad`), abre el caso y pulsa **Descargar bitácora**.
+3. **Importar y conectar a una tarea:** dentro del panel en Deska, pulsa **Importar bitácora JSON** y elige el archivo descargado. Prueba la acción desde **Probar una acción** (`resumir_expediente`) o conecta el panel a una tarea supervisada con la instrucción:
+   > *«Usa `resumir_expediente` del panel MedService y redacta un pase de turno de tres líneas. Indica qué está pendiente sin aprobar ni programar nada.»*
+4. **Pruebas locales del panel:**
+   ```sh
+   node --test integrations/deska/medservice-handoff/handoff.test.mjs
+   ```
+
 ## Desarrollo local
 
 Usa **Node.js 24** y **Bun 1.4.5**. Bun instala las versiones de `bun.lock` y npm ejecuta los scripts.
@@ -64,5 +77,6 @@ La verificación local ejecuta TypeScript, Vitest y la compilación sin claves p
 | Conversación y prioridad | [Agente](src/lib/medservice/agent.server.ts) · [Reglas](src/lib/medservice/domain.ts) · [Gemini](src/lib/medservice/gemini.server.ts) |
 | API y persistencia | [Rutas HTTP](src/lib/medservice/http.server.ts) · [Servicio](src/lib/medservice/service.server.ts) · [Almacenamiento](src/lib/medservice/store.server.ts) |
 | Pruebas y entrega | [Vitest](src/test) · [GitHub Actions](.github/workflows/ci.yml) · [Publicación](CONTRIBUTING.md#publicar-en-lovable) |
+| Panel Deska (MCP) | [MedService · Pase de guardia](integrations/deska/medservice-handoff) |
 
 **GitHub y Lovable** sincronizan la rama `main` en ambos sentidos. La versión pública cambia cuando un editor elige **Publicar cambios** en Lovable.
