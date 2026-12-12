@@ -22,8 +22,8 @@ async function report(description: string) {
   }, store as unknown as Store, new Agent(loadSkill()), {} as Attachments);
   const { id, caseToken } = await service.createBySerial('UG2-001847', {}, { description });
   await service.drain();
-  const send = async (text: string) => {
-    await service.message(id, { caseToken }, text);
+  const send = async (text: string, key?: string) => {
+    await service.message(id, { caseToken }, text, key);
     await service.drain();
   };
   return { item: store.get(), send };
@@ -107,7 +107,7 @@ describe('Conversación de servicio', () => {
     expect(item.messages.at(-1)?.content).toContain('no confirma que un técnico');
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(String(fetcher.mock.calls[0])).not.toContain('undefined');
-    await send('El equipo explotó, ¿ya viene alguien?');
+    await send('El equipo explotó, sigue igual');
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(item.messages.at(-1)?.content).not.toContain('posible explosión');
   });
@@ -173,5 +173,50 @@ describe('Conversación de servicio', () => {
     expect(item.priority).toBe('P1');
     expect(item.status).toBe('SAFETY_ESCALATED');
     expect(item.order).toBeUndefined();
+  });
+
+  it('responde consultas complejas con fuentes, conserva P1 y no duplica reintentos', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test');
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ candidates: [{ content: { parts: [{ text: '{"topic":"RADIATION"}' }] } }] }))
+      .mockResolvedValueOnce(Response.json({ candidates: [{ content: { parts: [{ text: 'La radiación transporta energía.' }] }, groundingMetadata: {
+        webSearchQueries: ['radiation'], groundingChunks: [{ web: { uri: 'https://www.iaea.org/', title: 'IAEA' } }],
+        groundingSupports: [{ segment: { endIndex: 31 }, groundingChunkIndices: [0] }],
+        searchEntryPoint: { renderedContent: '<div>Google Search</div>' },
+      } }] }))
+      .mockResolvedValueOnce(Response.json({ candidates: [{ content: { parts: [{ text: '{"safe":true}' }] } }] }));
+    vi.stubGlobal('fetch', fetcher);
+    const { item, send } = await report('El equipo explotó');
+    await send('¿Qué significa radiación ionizante?', 'research-turn-1');
+    expect(item.messages.at(-1)?.research?.sources[0]?.title).toBe('IAEA');
+    expect(item.priority).toBe('P1');
+    expect(item.status).toBe('SAFETY_ESCALATED');
+    expect(item.order).toBeUndefined();
+    const count = item.messages.length;
+    await send('¿Qué significa radiación ionizante?', 'research-turn-1');
+    expect(item.messages.length).toBe(count);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it('no retrasa una alerta nueva con una búsqueda web', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test');
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    const { item, send } = await report('El equipo explotó');
+    await send('Ahora hay humo y llamas, ¿puedes investigar?');
+    expect(item.messages.at(-1)?.content).toContain('911');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('descarta respuestas web cuando otro mensaje cambia la revisión del caso', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test');
+    const { item, send } = await report('El equipo explotó');
+    vi.stubGlobal('fetch', async () => {
+      item.revision++;
+      return new Response('offline', { status: 503 });
+    });
+    await send('¿Qué significa radiación?');
+    expect(item.timeline.some(e => e.type === 'WEB_RESEARCH')).toBe(false);
+    expect(item.messages.at(-1)?.author).toBe('HOSPITAL');
   });
 });

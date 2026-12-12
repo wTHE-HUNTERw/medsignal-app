@@ -5,6 +5,7 @@ import { roleNames, type Session } from '@/lib/session';
 import { messageOf, useResource } from '@/lib/useResource';
 import { dateLabel, DeviceFacts, Feedback, Loading, Panel, priorityName, StatusChip, statusNames, Workspace } from '@/components/Workspace';
 import { SafetyNotice } from '@/components/SafetyNotice';
+import { ResearchSources } from '@/components/ResearchSources';
 import { approvalNames, CaseActions, type RunAction } from './CaseActions';
 
 type Navigation = { onNavigate: (path: string) => void };
@@ -197,6 +198,7 @@ export function CaseWorkspace({ session, id, order, onNavigate }: Navigation & {
           {data.messages.length ? <ol className="space-y-3">{data.messages.map(message => <li key={message.id} className="rounded-lg bg-slate-100 p-3">
             <p className="text-sm text-slate-600">{ { HOSPITAL: 'Hospital', AGENT: 'Agente de servicio', COORDINATOR: 'Coordinación' }[message.author]} · {dateLabel(message.at)}</p>
             <p className="whitespace-pre-wrap wrap-anywhere">{message.content}</p>
+            <ResearchSources research={message.research} />
           </li>)}</ol> : <p className="text-slate-600">El reporte no incluye mensajes.</p>}
           {data.sources.map(source => <details className="mt-4 border-t border-slate-200 pt-3" key={source.id}>
             <summary className="cursor-pointer font-semibold">{source.title} · {source.section}</summary>

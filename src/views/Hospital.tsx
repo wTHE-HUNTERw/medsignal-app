@@ -8,6 +8,7 @@ import { trackCase, trackedCases, type Session } from '@/lib/session';
 import { messageOf, useResource } from '@/lib/useResource';
 import { dateLabel, DeviceFacts, Feedback, Loading, Panel, priorityName, StatusChip, terminal, Workspace } from '@/components/Workspace';
 import { SafetyNotice } from '@/components/SafetyNotice';
+import { ResearchSources } from '@/components/ResearchSources';
 
 const demoQr = '/r/demo-ultrago-200-ug2-001847';
 type Navigation = { onNavigate: (path: string) => void };
@@ -228,6 +229,7 @@ export function Tracking({ id, session, onNavigate }: Navigation & { id: string;
           <ol aria-live="polite" className="mb-5 space-y-4">{data.messages.map(message => <li key={message.id} className="rounded-lg bg-slate-100 p-3">
             <p className="text-sm font-semibold">{ { HOSPITAL: 'Hospital', AGENT: 'Agente de servicio', COORDINATOR: 'Coordinación' }[message.author]} · {dateLabel(message.at)}</p>
             <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{message.content}</p>
+            <ResearchSources research={message.research} />
           </li>)}</ol>
           {data.question && !data.messages.some(message => message.content === data.question) && <Feedback message={data.question} tone="neutral" />}
           {!terminal(data.status) && data.status !== 'DRAFT' && <form className="space-y-3" onSubmit={event => {
