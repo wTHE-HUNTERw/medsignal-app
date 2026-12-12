@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { researchQuestion } from "@/lib/medservice/research.server";
+import { researchEquipment, researchQuestion } from "@/lib/medservice/research.server";
 
 const response = (text: unknown, metadata?: unknown) =>
   Response.json({
@@ -22,6 +22,23 @@ const metadata = {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Web research using existing Gemini", () => {
+  it("does not accept another website as an exact-model reference", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test");
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response("La pérdida de señal del V12 requiere revisión.", metadata));
+    const answer = await researchEquipment(
+      { manufacturer: "Fabricante Demo", model: "V12", category: "PATIENT_MONITOR" },
+      "SENSOR",
+      "manufacturer.example.org",
+      fetcher,
+    );
+    expect(answer.outcome).toBe("UNAVAILABLE");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(String(fetcher.mock.calls[0]![1]?.body));
+    expect(body.contents[0].parts[0].text).toContain("site:manufacturer.example.org");
+  });
+
   it("skips simple messages, disabled search, and absent configuration", async () => {
     const fetcher = vi.fn();
     vi.stubEnv("GEMINI_API_KEY", "test");

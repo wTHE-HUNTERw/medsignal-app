@@ -33,7 +33,17 @@ import {
 } from "./domain";
 import { Store } from "./store.server";
 import { safetyFollowUp } from "./gemini.server";
-import { mayNeedResearch, researchQuestion } from "./research.server";
+import {
+  mayNeedResearch,
+  researchEquipment,
+  researchQuestion,
+  type WebResearch,
+} from "./research.server";
+import {
+  approvedEquipmentGuidance,
+  equipmentInquiry,
+  type EquipmentInquiry,
+} from "./equipment-help.server";
 import { agentActivity } from "./activity";
 
 export type Access = { actor?: Actor; caseToken?: string };
@@ -514,8 +524,20 @@ export class Service {
                 item.messages.filter((m) => m.author === "HOSPITAL").map((m) => m.content),
               );
         const newHazard = signals.some((s) => !knownSignals.has(s.code));
-        if (!wasHeld || newHazard) this.onNewEvidence(item, actor, signals);
-        if (!signals.length && !hold(item) && !item.analysisPending && item.status !== "DRAFT") {
+        const equipmentHelp =
+          !signals.length && !report.withheld && !wasHeld
+            ? equipmentInquiry(item.messages)
+            : undefined;
+        if (newHazard || (!wasHeld && !equipmentHelp?.followUpOnly)) {
+          this.onNewEvidence(item, actor, signals);
+        }
+        if (
+          !equipmentHelp &&
+          !signals.length &&
+          !hold(item) &&
+          !item.analysisPending &&
+          item.status !== "DRAFT"
+        ) {
           agentReply(
             item,
             "Añadí tu mensaje al caso para que el equipo de servicio lo tenga en cuenta.",
@@ -527,11 +549,17 @@ export class Service {
           orgId: item.orgId,
           revision: item.revision,
           followUp: wasHeld && !newHazard,
-          research: !newHazard && !report.withheld && mayNeedResearch(report.content),
+          equipmentHelp,
+          research:
+            !equipmentHelp && !newHazard && !report.withheld && mayNeedResearch(report.content),
         };
       },
     );
     if (result.status === "INTAKE") this.enqueue(id, result.orgId);
+    if (result.equipmentHelp) {
+      await this.drain();
+      await this.appendEquipmentHelp(id, result.orgId, result.revision, result.equipmentHelp);
+    }
     let researched = false;
     if (result.research) {
       // Finish ordinary triage before adding explanatory research; no operational
@@ -581,7 +609,7 @@ export class Service {
     if (snapshot.revision !== revision || terminal(snapshot)) return false;
     const device = findCaseDevice(this.config.catalog, snapshot);
     if (!device || !resolveDeviceModel(device)) return false;
-    const attempts = snapshot.timeline.filter((e) => e.type === "WEB_RESEARCH").length;
+    const attempts = this.webAttempts(snapshot);
     const answer = await researchQuestion(question, fetch, attempts < 3, this.deadlineAt);
     if (!answer) return false;
     await this.store.mutate(id, orgId, (item) => {
@@ -596,6 +624,103 @@ export class Service {
       event(item, "WEB_RESEARCH", "SYSTEM", { revision, outcome: answer.outcome }, true);
     });
     return true;
+  }
+
+  private webAttempts(item: ServiceCase) {
+    return item.timeline.reduce((count, entry) => {
+      if (entry.type === "WEB_RESEARCH") return count + 1;
+      const attempts = entry.data["webRequests"];
+      return entry.type === "EQUIPMENT_GUIDANCE" && typeof attempts === "number"
+        ? count + attempts
+        : count;
+    }, 0);
+  }
+
+  private async appendEquipmentHelp(
+    id: string,
+    orgId: string,
+    revision: number,
+    inquiry: EquipmentInquiry,
+  ) {
+    const done = (item: ServiceCase) =>
+      item.timeline.some((e) => e.type === "EQUIPMENT_GUIDANCE" && e.data["revision"] === revision);
+    const canAnswer = (item: ServiceCase) =>
+      item.revision === revision &&
+      !item.analysisPending &&
+      item.status !== "DRAFT" &&
+      !terminal(item) &&
+      !hold(item) &&
+      !done(item);
+    const snapshot = await this.store.get(id, orgId);
+    if (!canAnswer(snapshot)) return;
+    const device = findCaseDevice(this.config.catalog, snapshot);
+    const model = device && resolveDeviceModel(device);
+    if (!device || !model) return;
+
+    const { issue, compareSources } = inquiry;
+    const guidance = approvedEquipmentGuidance(this.config.catalog, device, model, issue);
+    const remaining = 3 - this.webAttempts(snapshot);
+    const canSearch =
+      Boolean(process.env["GEMINI_API_KEY"]) &&
+      process.env["MEDSIGNAL_WEB_SEARCH_ENABLED"] !== "false" &&
+      remaining > 0;
+    let content =
+      guidance?.content ??
+      "Para el " +
+        model.model +
+        " no encontré una referencia verificada para ese síntoma. " +
+        "Comparte el texto o código que ya viste para que ingeniería biomédica pueda revisar el caso.";
+    let research: WebResearch | undefined;
+    let webRequests = 0;
+    if ((!guidance || compareSources) && canSearch) {
+      let answer = await researchEquipment(
+        model,
+        issue,
+        device.documentationHost,
+        fetch,
+        this.deadlineAt,
+      );
+      webRequests++;
+      if (answer.outcome !== "GROUNDED" && device.documentationHost && remaining > 1) {
+        answer = await researchEquipment(model, issue, undefined, fetch, this.deadlineAt);
+        webRequests++;
+      }
+      if (answer.outcome === "GROUNDED") {
+        content = guidance ? guidance.content + "\n\n" + answer.content : answer.content;
+        research = answer.research;
+      }
+    }
+    if (guidance && compareSources && !research) {
+      content += "\n\nNo pude confirmar opciones adicionales en una fuente web oficial.";
+    }
+
+    await this.store.mutate(id, orgId, (item) => {
+      if (!canAnswer(item)) return;
+      item.messages.push({
+        id: randomUUID(),
+        at: now(),
+        author: "AGENT",
+        content,
+        ...(research ? { research } : {}),
+      });
+      event(
+        item,
+        "EQUIPMENT_GUIDANCE",
+        "SYSTEM",
+        {
+          revision,
+          source: research
+            ? guidance
+              ? "MANUAL_AND_WEB"
+              : "WEB"
+            : guidance
+              ? "MANUAL"
+              : "UNAVAILABLE",
+          webRequests,
+        },
+        true,
+      );
+    });
   }
 
   private onNewEvidence(
@@ -764,9 +889,13 @@ export class Service {
         },
         this.deadlineAt,
       );
-      await this.store.mutate(id, orgId, (current, slotFree) =>
+      const applied = await this.store.mutate(id, orgId, (current, slotFree) =>
         this.applyRun(current, snapshot, output, traces, slotFree),
       );
+      if (applied) {
+        const inquiry = equipmentInquiry(item.messages);
+        if (inquiry) await this.appendEquipmentHelp(id, orgId, snapshot.revision, inquiry);
+      }
     } catch (error) {
       await this.store.mutate(id, orgId, (current) => {
         const run = current.runs.find((candidate) => candidate.id === runId);
@@ -898,6 +1027,7 @@ export class Service {
       }
     }
     event(current, "AGENT_SUCCEEDED", { runId }, {}, true);
+    return true;
   }
 
   private async proposeOrder(
