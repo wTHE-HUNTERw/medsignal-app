@@ -49,26 +49,36 @@ export function AgentActivity({ activity }: { activity?: PortalCase["agentActivi
       data-guide="agent-activity"
       data-agent-status={activity.status}
       aria-label="Actividad del agente"
-      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
+      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="flex items-start gap-3">
         {activity.status === "RUNNING" ? (
           <LoaderCircle
             aria-hidden="true"
-            className="mt-1 shrink-0 animate-spin text-brand-navy"
+            className="mt-1 shrink-0 animate-spin text-brand-navy dark:text-blue-300"
             size={22}
           />
         ) : activity.status === "SAFETY_BLOCKED" ? (
-          <ShieldAlert aria-hidden="true" className="mt-1 shrink-0 text-red-700" size={22} />
+          <ShieldAlert
+            aria-hidden="true"
+            className="mt-1 shrink-0 text-red-700 dark:text-red-400"
+            size={22}
+          />
         ) : (
-          <Clock3 aria-hidden="true" className="mt-1 shrink-0 text-brand-navy" size={22} />
+          <Clock3
+            aria-hidden="true"
+            className="mt-1 shrink-0 text-brand-navy dark:text-blue-300"
+            size={22}
+          />
         )}
         <div className="min-w-0">
-          <h2 className="font-display text-xl font-bold text-brand-navy">Actividad del agente</h2>
-          <p role="status" className="text-sm font-semibold text-brand-navy">
+          <h2 className="font-display text-xl font-bold text-brand-navy dark:text-slate-100">
+            Actividad del agente
+          </h2>
+          <p role="status" className="text-sm font-semibold text-brand-navy dark:text-slate-200">
             {title}
           </p>
-          <p className="mt-1 text-sm text-slate-600">{next}</p>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{next}</p>
         </div>
       </div>
       {summary.length > 0 && (
@@ -76,10 +86,14 @@ export function AgentActivity({ activity }: { activity?: PortalCase["agentActivi
           {summary.map((step) => (
             <div
               key={step.id}
-              className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"
+              className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60"
             >
-              <dt className="text-sm font-semibold text-brand-navy">{step.label}</dt>
-              <dd className="mt-1 text-sm leading-relaxed text-slate-700">{step.detail}</dd>
+              <dt className="text-sm font-semibold text-brand-navy dark:text-slate-100">
+                {step.label}
+              </dt>
+              <dd className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                {step.detail}
+              </dd>
             </div>
           ))}
         </dl>
@@ -87,35 +101,38 @@ export function AgentActivity({ activity }: { activity?: PortalCase["agentActivi
       {history.length > 0 && (
         <ol className="mt-4 space-y-2">
           {history.map((step) => (
-            <li key={step.id} className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+            <li
+              key={step.id}
+              className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800/50"
+            >
               {step.status === "RUNNING" ? (
                 <LoaderCircle
                   aria-label="En ejecución"
-                  className="mt-0.5 shrink-0 animate-spin text-brand-navy"
+                  className="mt-0.5 shrink-0 animate-spin text-brand-navy dark:text-blue-300"
                   size={17}
                 />
               ) : step.status === "FAILED" ? (
                 <CircleAlert
                   aria-label="No completado"
-                  className="mt-0.5 shrink-0 text-red-700"
+                  className="mt-0.5 shrink-0 text-red-700 dark:text-red-400"
                   size={17}
                 />
               ) : (
                 <CheckCircle2
                   aria-label="Completado"
-                  className="mt-0.5 shrink-0 text-emerald-700"
+                  className="mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400"
                   size={17}
                 />
               )}
               <div className="min-w-0">
-                <p className="font-medium text-brand-navy">{step.label}</p>
-                <p className="text-xs text-slate-600">{step.detail}</p>
+                <p className="font-medium text-brand-navy dark:text-slate-100">{step.label}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-400">{step.detail}</p>
               </div>
             </li>
           ))}
         </ol>
       )}
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
         Registro de ejecuciones reales, no del razonamiento interno del modelo. Datos del catálogo
         configurado; en demo son sintéticos.
       </p>

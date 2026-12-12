@@ -4,7 +4,7 @@ export function ResearchSources({ research }: { research?: Research }) {
   if (!research) return null;
   return (
     <section className="mt-3 space-y-2" aria-label="Fuentes de la consulta web">
-      <p className="text-sm font-semibold">Fuentes consultadas</p>
+      <p className="text-sm font-semibold dark:text-slate-100">Fuentes consultadas</p>
       <ol className="space-y-1 text-sm">
         {research.sources.map((source, index) => {
           // Defense in depth for legacy/malformed documents: never render active schemes.
@@ -12,7 +12,7 @@ export function ResearchSources({ research }: { research?: Research }) {
           return (
             <li key={source.url}>
               <a
-                className="underline wrap-anywhere"
+                className="underline wrap-anywhere dark:text-blue-300 dark:hover:text-blue-200"
                 href={source.url}
                 target="_blank"
                 rel="noopener noreferrer"

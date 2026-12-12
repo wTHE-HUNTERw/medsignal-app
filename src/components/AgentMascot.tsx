@@ -1300,7 +1300,7 @@ export function AgentMascotHelper({
       {tourActive && spotlightRect && (
         <div
           aria-hidden="true"
-          className="guide-spotlight pointer-events-none fixed z-30 rounded-2xl border-2 border-brand-cobalt bg-brand-cobalt/5"
+          className="guide-spotlight pointer-events-none fixed z-30 rounded-2xl border-2 border-brand-cobalt bg-brand-cobalt/5 dark:border-blue-400 dark:bg-blue-500/10"
           style={{
             top: `${spotlightRect.top}px`,
             left: `${spotlightRect.left}px`,
@@ -1347,12 +1347,14 @@ export function AgentMascotHelper({
             id={bubbleId}
             role="region"
             aria-label="Recomendaciones del agente guía"
-            className="relative w-[min(21rem,calc(100vw-1.5rem))] max-w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-900/15"
+            className="relative w-[min(21rem,calc(100vw-1.5rem))] max-w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-900/15 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/50"
           >
-            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-800">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-display text-lg font-bold text-brand-navy">Agente guía</span>
-                <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-brand-cobalt">
+                <span className="font-display text-lg font-bold text-brand-navy dark:text-slate-100">
+                  Agente guía
+                </span>
+                <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-brand-cobalt dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
                   {activeGuideStep ? "Guía interactiva" : "Apoyo orientativo"}
                 </span>
               </div>
@@ -1362,7 +1364,7 @@ export function AgentMascotHelper({
                   onClick={startRoaming}
                   aria-label="Recorrer la pantalla"
                   title="Recorrer la pantalla"
-                  className="inline-flex size-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-navy motion-reduce:hidden"
+                  className="inline-flex size-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-navy motion-reduce:hidden dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                 >
                   <Move size={15} aria-hidden="true" />
                 </button>
@@ -1372,7 +1374,7 @@ export function AgentMascotHelper({
                     onClick={() => setCustomCoords(null)}
                     aria-label="Regresar a la esquina"
                     title="Regresar a la esquina"
-                    className="inline-flex size-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-navy"
+                    className="inline-flex size-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-navy dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                   >
                     <RotateCcw size={14} aria-hidden="true" />
                   </button>
@@ -1381,7 +1383,7 @@ export function AgentMascotHelper({
                   type="button"
                   onClick={dismiss}
                   aria-label="Cerrar asistente guía"
-                  className="inline-flex size-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-navy"
+                  className="inline-flex size-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-navy dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                 >
                   <X size={16} aria-hidden="true" />
                 </button>
@@ -1391,23 +1393,27 @@ export function AgentMascotHelper({
             {activeGuideStep ? (
               <div className="mt-3 space-y-3">
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                     <span className="font-mono">
                       Paso {tourIndex + 1} de {availableSteps.length}
                     </span>
                     <span>{Math.round(((tourIndex + 1) / availableSteps.length) * 100)}%</span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                     <div
-                      className="h-full rounded-full bg-brand-cobalt transition-all"
+                      className="h-full rounded-full bg-brand-cobalt transition-all dark:bg-blue-500"
                       style={{ width: `${((tourIndex + 1) / availableSteps.length) * 100}%` }}
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-sm font-bold text-brand-navy">{activeGuideStep.title}</p>
-                  <p className="text-xs leading-relaxed text-slate-700">{activeGuideStep.body}</p>
+                  <p className="text-sm font-bold text-brand-navy dark:text-slate-100">
+                    {activeGuideStep.title}
+                  </p>
+                  <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                    {activeGuideStep.body}
+                  </p>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -1429,7 +1435,7 @@ export function AgentMascotHelper({
                       disabled={tourIndex === 0}
                       onClick={() => setTourState({ path, index: Math.max(0, tourIndex - 1) })}
                       aria-label="Paso anterior"
-                      className="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 bg-surface-studio text-brand-navy transition-colors hover:bg-slate-100 disabled:opacity-40"
+                      className="inline-flex size-8 items-center justify-center rounded-lg border border-slate-200 bg-surface-studio text-brand-navy transition-colors hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
                     >
                       <ChevronLeft size={15} aria-hidden="true" />
                     </button>
@@ -1443,7 +1449,7 @@ export function AgentMascotHelper({
                           setTourState({ path, index: tourIndex + 1 });
                         }
                       }}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-brand-cobalt px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-brand-cobalt-hover"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-brand-cobalt px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-brand-cobalt-hover dark:bg-blue-600 dark:hover:bg-blue-500"
                     >
                       {tourIndex + 1 >= availableSteps.length
                         ? "Continuar con esta acción"
@@ -1453,24 +1459,26 @@ export function AgentMascotHelper({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-slate-100 pt-2">
+                <div className="flex items-center justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={pauseTour}
-                    className="text-xs font-medium text-slate-600 hover:text-brand-navy hover:underline"
+                    className="text-xs font-medium text-slate-600 hover:text-brand-navy hover:underline dark:text-slate-400 dark:hover:text-slate-100"
                   >
                     Pausar guía
                   </button>
-                  <span className="text-[11px] text-slate-500">Esc para cerrar</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Esc para cerrar
+                  </span>
                 </div>
                 {needsHelp && (
-                  <p role="status" className="text-xs text-slate-700">
+                  <p role="status" className="text-xs text-slate-700 dark:text-slate-300">
                     La guía sigue activa. Completa la acción señalada; te acompañaré también en la
                     siguiente pantalla.
                   </p>
                 )}
                 {path.startsWith("/casos/") && (
-                  <div className="space-y-2 border-t border-slate-100 pt-2 text-xs">
+                  <div className="space-y-2 border-t border-slate-100 pt-2 text-xs dark:border-slate-800 dark:text-slate-300">
                     <p>
                       ¿El resultado y la orientación cubren lo que necesitabas? Confirmarlo termina
                       solo la guía, no cierra el caso técnico.
@@ -1502,8 +1510,12 @@ export function AgentMascotHelper({
             ) : (
               <>
                 <div className="mt-3 space-y-2">
-                  <p className="text-sm font-bold text-brand-navy">{currentTip.title}</p>
-                  <p className="text-xs leading-relaxed text-slate-700">{currentTip.body}</p>
+                  <p className="text-sm font-bold text-brand-navy dark:text-slate-100">
+                    {currentTip.title}
+                  </p>
+                  <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                    {currentTip.body}
+                  </p>
                 </div>
 
                 <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
@@ -1516,7 +1528,7 @@ export function AgentMascotHelper({
                       {currentTip.actionLabel} <ArrowRight size={13} aria-hidden="true" />
                     </button>
                   ) : (
-                    <span className="font-mono text-[11px] text-slate-500">
+                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                       {tipIndex + 1} / {tips.length}
                     </span>
                   )}
@@ -1526,7 +1538,7 @@ export function AgentMascotHelper({
                       <button
                         type="button"
                         onClick={startTour}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-brand-cobalt px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-brand-cobalt-hover"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-brand-cobalt px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-brand-cobalt-hover dark:bg-blue-600 dark:hover:bg-blue-500"
                       >
                         <Compass size={13} aria-hidden="true" /> Guiarme paso a paso
                       </button>
@@ -1536,7 +1548,7 @@ export function AgentMascotHelper({
                       <button
                         type="button"
                         onClick={() => setTipState({ path, index: (tipIndex + 1) % tips.length })}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-surface-studio px-2.5 py-1 text-xs font-semibold text-brand-navy transition-colors hover:bg-slate-100"
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-surface-studio px-2.5 py-1 text-xs font-semibold text-brand-navy transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
                       >
                         Siguiente consejo <ChevronRight size={13} aria-hidden="true" />
                       </button>
@@ -1544,7 +1556,7 @@ export function AgentMascotHelper({
                   </div>
                 </div>
 
-                <p className="mt-3 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+                <p className="mt-3 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
                   Arrastra el clip para moverlo · validación por personal biomédico
                 </p>
               </>
@@ -1552,7 +1564,7 @@ export function AgentMascotHelper({
 
             <span
               aria-hidden="true"
-              className={`absolute -bottom-2 size-3.5 rotate-45 border-r border-b border-slate-200 bg-white ${
+              className={`absolute -bottom-2 size-3.5 rotate-45 border-r border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 ${
                 alignStart ? "left-8" : "right-8"
               }`}
             />
@@ -1569,7 +1581,7 @@ export function AgentMascotHelper({
           aria-expanded={open}
           aria-controls={bubbleId}
           aria-label={open ? "Ocultar agente guía" : "Abrir agente guía"}
-          className="mascot-trigger mascot-drag-handle relative inline-flex items-center justify-center rounded-2xl bg-transparent p-1 focus-visible:outline-2 focus-visible:outline-brand-cobalt"
+          className="mascot-trigger mascot-drag-handle relative inline-flex items-center justify-center rounded-2xl bg-transparent p-1 focus-visible:outline-2 focus-visible:outline-brand-cobalt dark:focus-visible:outline-blue-400"
         >
           <AgentClipAvatar
             size={isCompact ? 62 : 84}

@@ -113,14 +113,18 @@ export function Workspace({
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               {eyebrow && (
-                <p className="mb-2 inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-0.5 text-xs font-semibold tracking-wide text-brand-cobalt uppercase">
+                <p className="mb-2 inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-0.5 text-xs font-semibold tracking-wide text-brand-cobalt uppercase dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300">
                   {eyebrow}
                 </p>
               )}
-              <h1 className="font-display text-4xl leading-none font-bold text-brand-navy sm:text-5xl">
+              <h1 className="font-display text-4xl leading-none font-bold text-brand-navy sm:text-5xl dark:text-slate-100">
                 {title}
               </h1>
-              {intro && <p className="mt-3 max-w-[70ch] text-base text-slate-600">{intro}</p>}
+              {intro && (
+                <p className="mt-3 max-w-[70ch] text-base text-slate-600 dark:text-slate-300">
+                  {intro}
+                </p>
+              )}
             </div>
             {actions}
           </div>
@@ -153,23 +157,25 @@ export function Panel({
   return (
     <section
       data-guide={dataGuide}
-      className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 ${className}`}
+      className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900 ${className}`}
     >
       {hasHeaderMeta ? (
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-slate-800">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-2xl leading-tight font-bold text-brand-navy">
+              <h2 className="font-display text-2xl leading-tight font-bold text-brand-navy dark:text-slate-100">
                 {title}
               </h2>
               {badge}
             </div>
-            {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}
+            {subtitle && (
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{subtitle}</p>
+            )}
           </div>
           {actions}
         </div>
       ) : (
-        <h2 className="mb-4 font-display text-2xl leading-tight font-bold text-brand-navy">
+        <h2 className="mb-4 font-display text-2xl leading-tight font-bold text-brand-navy dark:text-slate-100">
           {title}
         </h2>
       )}
@@ -192,9 +198,12 @@ export function Feedback({
       role={tone === "error" ? "alert" : "status"}
       className={`flex items-start gap-2 rounded-lg border p-3 text-base ${
         {
-          error: "border-red-200 bg-red-50 text-red-900",
-          success: "border-emerald-200 bg-emerald-50 text-emerald-900",
-          neutral: "border-blue-200 bg-blue-50 text-blue-950",
+          error:
+            "border-red-200 bg-red-50 text-red-900 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-200",
+          success:
+            "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-200",
+          neutral:
+            "border-blue-200 bg-blue-50 text-blue-950 dark:border-blue-800/80 dark:bg-blue-950/50 dark:text-blue-100",
         }[tone]
       }`}
     >
@@ -206,7 +215,7 @@ export function Feedback({
 
 export function Loading({ label = "Cargando…" }: { label?: string }) {
   return (
-    <p role="status" className="flex items-center gap-2 py-6 text-slate-700">
+    <p role="status" className="flex items-center gap-2 py-6 text-slate-700 dark:text-slate-300">
       <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> {label}
     </p>
   );
@@ -214,16 +223,16 @@ export function Loading({ label = "Cargando…" }: { label?: string }) {
 
 export function StatusChip({ status }: { status: Status }) {
   const color = activeSafety(status)
-    ? "border-red-200 bg-red-100 text-red-900"
+    ? "border-red-200 bg-red-100 text-red-900 dark:border-red-800/80 dark:bg-red-950/70 dark:text-red-200"
     : terminal(status)
-      ? "border-slate-200 bg-slate-100 text-slate-700"
+      ? "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
       : status === "SCHEDULED" || status === "IN_PROGRESS" || status === "RESOLVED"
-        ? "border-emerald-200 bg-emerald-100 text-emerald-900"
+        ? "border-emerald-200 bg-emerald-100 text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/70 dark:text-emerald-200"
         : status === "NEEDS_INFORMATION" ||
             status === "NEEDS_REVIEW" ||
             status === "RESOLUTION_REVIEW"
-          ? "border-amber-200 bg-amber-100 text-amber-950"
-          : "border-blue-200 bg-blue-100 text-blue-950";
+          ? "border-amber-200 bg-amber-100 text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/70 dark:text-amber-200"
+          : "border-blue-200 bg-blue-100 text-blue-950 dark:border-blue-800/80 dark:bg-blue-950/70 dark:text-blue-200";
   return (
     <span
       className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-semibold ${color}`}
@@ -236,12 +245,12 @@ export function StatusChip({ status }: { status: Status }) {
 export function PriorityChip({ priority }: { priority: Priority | null }) {
   const styles =
     priority === "P1"
-      ? "border-red-200 bg-red-100 text-red-900"
+      ? "border-red-200 bg-red-100 text-red-900 dark:border-red-800/80 dark:bg-red-950/70 dark:text-red-200"
       : priority === "P2"
-        ? "border-amber-200 bg-amber-100 text-amber-950"
+        ? "border-amber-200 bg-amber-100 text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/70 dark:text-amber-200"
         : priority === "P3"
-          ? "border-blue-200 bg-blue-100 text-blue-950"
-          : "border-slate-200 bg-slate-100 text-slate-800";
+          ? "border-blue-200 bg-blue-100 text-blue-950 dark:border-blue-800/80 dark:bg-blue-950/70 dark:text-blue-200"
+          : "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-xs font-semibold ${styles}`}
@@ -271,11 +280,11 @@ export function DeviceFacts({ device, extended = false }: { device: Device; exte
       {entries.map((item) => (
         <div
           key={item.label}
-          className="rounded-lg border border-slate-100 bg-surface-studio/70 p-3"
+          className="rounded-lg border border-slate-100 bg-surface-studio/70 p-3 dark:border-slate-800"
         >
-          <dt className="text-xs font-medium text-slate-600">{item.label}</dt>
+          <dt className="text-xs font-medium text-slate-600 dark:text-slate-400">{item.label}</dt>
           <dd
-            className={`mt-0.5 wrap-anywhere font-semibold text-brand-navy ${item.mono ? "font-mono text-xs sm:text-sm" : ""}`}
+            className={`mt-0.5 wrap-anywhere font-semibold text-brand-navy dark:text-slate-100 ${item.mono ? "font-mono text-xs sm:text-sm" : ""}`}
           >
             {item.value}
           </dd>
@@ -295,7 +304,7 @@ export function AssistantLimitationsNotice({
       <div
         role="note"
         aria-label="Limitaciones del agente automatizado"
-        className="flex items-start gap-3 rounded-xl border border-amber-300/90 bg-amber-50/90 p-3.5 text-sm text-amber-950"
+        className="flex items-start gap-3 rounded-xl border border-amber-300/90 bg-amber-50/90 p-3.5 text-sm text-amber-950 dark:border-amber-700/70 dark:bg-amber-950/45 dark:text-amber-100"
       >
         <AgentClipAvatar size={40} mood="alert" animated decorative className="mt-0.5" />
         <div className="space-y-1 leading-relaxed">
@@ -315,7 +324,7 @@ export function AssistantLimitationsNotice({
       <div
         role="note"
         aria-label="Limitaciones del agente de seguimiento"
-        className="mb-4 flex items-start gap-3 rounded-xl border border-amber-300/90 bg-amber-50/90 p-3.5 text-sm text-amber-950"
+        className="mb-4 flex items-start gap-3 rounded-xl border border-amber-300/90 bg-amber-50/90 p-3.5 text-sm text-amber-950 dark:border-amber-700/70 dark:bg-amber-950/45 dark:text-amber-100"
       >
         <AgentClipAvatar size={40} mood="alert" animated decorative className="mt-0.5" />
         <div className="space-y-1 leading-relaxed">
@@ -338,12 +347,12 @@ export function AssistantLimitationsNotice({
   return (
     <section
       aria-label="Alcance y limitaciones del agente automatizado"
-      className="mb-6 rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-amber-950 sm:p-5"
+      className="mb-6 rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-amber-950 sm:p-5 dark:border-amber-700/70 dark:bg-amber-950/45 dark:text-amber-100"
     >
       <div className="flex items-start gap-3.5">
         <AgentClipAvatar size={52} mood="alert" animated decorative className="mt-0.5" />
         <div className="space-y-1.5 text-sm leading-relaxed">
-          <h2 className="font-display text-xl font-bold text-amber-950">
+          <h2 className="font-display text-xl font-bold text-amber-950 dark:text-amber-100">
             Alcance y limitaciones del agente automatizado
           </h2>
           <p>
@@ -357,7 +366,7 @@ export function AssistantLimitationsNotice({
             </span>
             .
           </p>
-          <p className="text-amber-900">
+          <p className="text-amber-900 dark:text-amber-200">
             Toda prioridad final, revisión de seguridad P1 y programación de visita pasa por
             revisión humana de coordinación. En emergencias activas, no esperes al seguimiento en
             línea: aplica el protocolo local y llama al <span className="font-semibold">911</span>.
@@ -372,20 +381,24 @@ const authorMeta = {
   HOSPITAL: {
     label: "Hospital",
     Icon: Building2,
-    cardClass: "border-blue-200 bg-blue-50/60",
-    badgeClass: "border-blue-200 bg-white text-blue-950",
+    cardClass: "border-blue-200 bg-blue-50/60 dark:border-blue-800/70 dark:bg-blue-950/35",
+    badgeClass:
+      "border-blue-200 bg-white text-blue-950 dark:border-blue-800 dark:bg-slate-900 dark:text-blue-200",
   },
   AGENT: {
     label: "Agente automatizado",
     Icon: Bot,
-    cardClass: "border-slate-200 bg-slate-50",
-    badgeClass: "border-slate-300 bg-white text-slate-800",
+    cardClass: "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60",
+    badgeClass:
+      "border-slate-300 bg-white text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200",
   },
   COORDINATOR: {
     label: "Coordinación (humano)",
     Icon: UserCheck,
-    cardClass: "border-emerald-200 bg-emerald-50/60",
-    badgeClass: "border-emerald-200 bg-white text-emerald-900",
+    cardClass:
+      "border-emerald-200 bg-emerald-50/60 dark:border-emerald-800/70 dark:bg-emerald-950/35",
+    badgeClass:
+      "border-emerald-200 bg-white text-emerald-900 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200",
   },
 } as const;
 
@@ -398,7 +411,7 @@ export function MessageList({
   timezone?: string;
   emptyLabel?: string;
 }) {
-  if (!messages.length) return <p className="text-slate-600">{emptyLabel}</p>;
+  if (!messages.length) return <p className="text-slate-600 dark:text-slate-400">{emptyLabel}</p>;
   return (
     <ol aria-live="polite" className="space-y-3">
       {messages.map((message) => {
@@ -416,9 +429,11 @@ export function MessageList({
                 <Icon size={13} aria-hidden="true" />
                 {meta.label}
               </span>
-              <span className="text-xs text-slate-600">{dateLabel(message.at, timezone)}</span>
+              <span className="text-xs text-slate-600 dark:text-slate-400">
+                {dateLabel(message.at, timezone)}
+              </span>
             </div>
-            <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-slate-900">
+            <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-slate-900 dark:text-slate-100">
               {message.content}
             </p>
             <ResearchSources research={message.research} />

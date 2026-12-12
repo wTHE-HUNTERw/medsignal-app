@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { AppProvider, useApp } from "../lib/app-context";
+import { THEME_INIT_SCRIPT } from "../lib/theme";
 import { AgentMascotHelper } from "../components/AgentMascot";
 import { SiteFooter, SiteHeader } from "../components/SiteChrome";
 
@@ -83,6 +84,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "color-scheme", content: "light dark" },
       { title: "MedService Agent · Plataforma de Servicio Biomédico" },
       { name: "description", content: "Portal de reportes y órdenes de mantenimiento biomédico." },
       { property: "og:title", content: "MedService Agent" },
@@ -109,9 +111,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="es">
+    <html lang="es" suppressHydrationWarning>
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
         {children}
@@ -139,9 +142,9 @@ function Layout() {
   const path =
     useRouterState({ select: (state) => state.location.pathname }).replace(/\/+$/, "") || "/";
   return (
-    <div className="flex min-h-screen flex-col bg-white text-slate-900">
+    <div className="flex min-h-screen flex-col bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <a
-        className="sr-only focus:not-sr-only focus:absolute focus:z-60 focus:bg-white focus:p-3"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-60 focus:bg-white focus:p-3 dark:focus:bg-slate-900 dark:focus:text-slate-100"
         href="#main"
       >
         Saltar al contenido

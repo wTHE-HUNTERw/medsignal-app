@@ -244,6 +244,9 @@ export class Agent {
         m.author === "AGENT" &&
         (m.questionField === "operationalImpact" || m.content === impactQuestion),
     );
+    const askedBackup = item.messages.some(
+      (m) => m.author === "AGENT" && m.questionField === "backupAvailable",
+    );
     // Establish operational impact and backup before technical detail. Missing
     // priority inputs must not be pushed out by lower-value diagnostic questions.
     let questionField: QuestionField | undefined;
@@ -264,10 +267,12 @@ export class Agent {
     const question =
       questionField === "operationalImpact"
         ? askedImpact
-          ? "¿Qué función del equipo está afectada?"
+          ? "Necesito precisar la función afectada: ¿qué debería hacer o detectar el equipo y qué observan en su lugar? Describe solo lo que ya vieron, sin hacer nuevas pruebas."
           : `Para priorizar ${focus}, necesito conocer el impacto. ¿El equipo quedó completamente fuera de servicio?`
         : questionField === "backupAvailable"
-          ? "El equipo está fuera de servicio; voy a preparar la atención según la continuidad del hospital. ¿Tienen disponible otro equipo para continuar la operación?"
+          ? askedBackup
+            ? "¿Pueden confirmar con el responsable del área si cuentan con otro equipo utilizable para continuar la operación? Si no lo saben, pueden indicarlo y coordinación ayudará a verificarlo."
+            : "El equipo está fuera de servicio; voy a preparar la atención según la continuidad del hospital. ¿Tienen disponible otro equipo para continuar la operación?"
           : questionField === "affectedTransducers"
             ? "Para que el técnico reciba un alcance preciso, describe solo lo que ya observaron, sin hacer nuevas pruebas. ¿La falla afecta a todos los transductores?"
             : null;
@@ -391,7 +396,9 @@ export class Agent {
         : [],
       nextBestQuestion: critical ? null : question,
       nextQuestionField:
-        critical || (questionField === "operationalImpact" && askedImpact)
+        critical ||
+        (questionField === "operationalImpact" && askedImpact) ||
+        (questionField === "backupAvailable" && askedBackup)
           ? undefined
           : questionField,
       proposedAction: critical
