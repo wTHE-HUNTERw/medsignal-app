@@ -81,6 +81,16 @@ export const demoCatalog: Catalog = {
       version: "1.0",
       section: "3.2 · Ausencia de imagen",
       text: "Sin imagen con transductor conectado. Registre si ocurre con uno o con todos los transductores. Un técnico certificado debe revisar el transductor y el registro de errores. Partes de referencia: UGT-200.",
+      guidance: [
+        {
+          issue: "TRANSDUCER", section: "3.2 · Ausencia de imagen",
+          explanation: "El transductor capta la señal que forma la imagen. Si la imagen desaparece con una sola sonda, la revisión se centra en esa sonda y su conexión. Si ocurre con varias, también se revisa la entrada del equipo. Registra si ya observaste una diferencia entre sondas y qué mensaje apareció. No hace falta repetir la prueba.",
+        },
+        {
+          issue: "DISPLAY", section: "3.2 · Ausencia de imagen",
+          explanation: "Conviene distinguir entre una pantalla apagada y una pantalla que muestra la interfaz pero no presenta la imagen del ultrasonido. Esa diferencia ayuda a ingeniería biomédica a decidir qué revisar. Comparte lo que ya observaste y el código que apareció, si lo tienes.",
+        },
+      ],
     },
     {
       id: "ficha_monitor_v12",
@@ -91,6 +101,16 @@ export const demoCatalog: Catalog = {
       version: "1.0",
       section: "1 · Registro de la incidencia",
       text: "Monitor sin imagen o que no enciende. Registre el síntoma observado y el impacto operativo para la revisión técnica.",
+      guidance: [
+        {
+          issue: "SENSOR", section: "2 · Pérdida de señal de un sensor",
+          explanation: "Una pérdida de señal puede estar relacionada con el sensor, con el cable o con el canal que recibe la señal en el monitor. El mensaje por sí solo no permite distinguirlos. Comparte el parámetro que dejó de aparecer y el texto del aviso si ya los tienes. Con eso ingeniería biomédica puede revisar el accesorio y el canal correspondientes.",
+        },
+        {
+          issue: "POWER", section: "1 · Registro de la incidencia",
+          explanation: "Una pantalla sin imagen y un equipo que no da señales de encendido son observaciones diferentes. Indica si viste alguna luz o aviso antes de la falla. Esa información ayuda a distinguir qué revisar sin pedirte que pruebes el equipo otra vez.",
+        },
+      ],
     },
     {
       id: "ficha_respirapro_s4",
@@ -101,6 +121,16 @@ export const demoCatalog: Catalog = {
       version: "1.0",
       section: "1 · Registro de la incidencia",
       text: "Ventilador fuera de servicio o con alarma reportada. Registre el síntoma observado y la disponibilidad de respaldo para la revisión técnica.",
+      guidance: [
+        {
+          issue: "SENSOR", section: "2 · Avisos de sensores",
+          explanation: "Un aviso de sensor puede referirse al canal de presión o al de flujo. El texto exacto de la alarma ayuda a identificar qué canal debe revisar el personal biomédico. Comparte el aviso que ya viste y el impacto operativo observado.",
+        },
+        {
+          issue: "ALARM", section: "1 · Registro de la incidencia",
+          explanation: "El texto o código permite distinguir una alarma relacionada con un canal de medición de otros avisos del ventilador. Comparte el código que ya viste y si el incidente afectó la disponibilidad del equipo.",
+        },
+      ],
     },
   ],
   parts: [

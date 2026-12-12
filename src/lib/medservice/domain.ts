@@ -44,8 +44,11 @@ export type Device = {
   certification: string;
   region: string;
   category: DeviceCategory;
+  documentationHost?: string;
 };
 export type DeviceModel = Pick<Device, "manufacturer" | "model" | "category">;
+export type EquipmentIssue = "SENSOR" | "TRANSDUCER" | "POWER" | "BATTERY" | "DISPLAY" |
+  "CONNECTIVITY" | "ALARM" | "MANUAL";
 export type Technician = {
   id: string;
   orgId: string;
@@ -63,6 +66,7 @@ export type ApprovedDocument = {
   version: string;
   section: string;
   text: string;
+  guidance?: { issue: EquipmentIssue; section: string; explanation: string }[];
 };
 export type Contract = {
   type: string;
