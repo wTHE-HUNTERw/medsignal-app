@@ -283,7 +283,7 @@ function Rows({ rows, section, onNavigate }: Navigation & { rows: CaseRow[]; sec
               <span className="block wrap-anywhere text-base font-semibold text-brand-navy">
                 {row.device.model} · {row.device.hospitalName}
               </span>
-              <span className="block text-xs text-slate-600">
+              <span className="block wrap-anywhere text-xs text-slate-600">
                 {row.device.manufacturer} · Serie{" "}
                 <span className="font-mono">{row.device.serialNumber}</span> · {row.device.location}
               </span>
@@ -463,7 +463,7 @@ export function Operations({
       <PanelNav section={section} role={session.role} onNavigate={onNavigate} />
 
       {data && (
-        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {approvals ? (
             <>
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -1192,7 +1192,7 @@ export function CaseWorkspace({
                                   {entry.tools.length > 0 && (
                                     <ul className="mt-2 space-y-1 text-slate-700">
                                       {entry.tools.map((tool, index) => (
-                                        <li key={index} className="font-mono">
+                                        <li key={index} className="wrap-anywhere font-mono">
                                           {tool.name} · {tool.status} · {tool.durationMs} ms ·{" "}
                                           {tool.resultCount} res.
                                         </li>

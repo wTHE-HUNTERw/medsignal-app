@@ -684,6 +684,7 @@ export function AgentMascotHelper({
   const [customCoords, setCustomCoords] = useState<{ x: number; y: number } | null>(null);
   const [guidedCoords, setGuidedCoords] = useState<{ x: number; y: number } | null>(null);
   const [dockSide, setDockSide] = useState<DockSide>("docked");
+  const [viewportWidth, setViewportWidth] = useState(1024);
   const [spotlightRect, setSpotlightRect] = useState<RectBox | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [gaze, setGaze] = useState({ x: 0, y: 0 });
@@ -741,6 +742,7 @@ export function AgentMascotHelper({
   useEffect(() => {
     pausedPathRef.current = null;
     lastReactedAgentRef.current = null;
+    setViewportWidth(window.innerWidth);
     refreshSteps();
     try {
       const dismissed = window.sessionStorage.getItem(DISMISS_STORAGE_KEY) === "1";
@@ -751,8 +753,16 @@ export function AgentMascotHelper({
       /* sessionStorage may be unavailable */
     }
     if (typeof MutationObserver === "undefined") return;
-    const observer = new MutationObserver(() => {
-      refreshSteps();
+    const observer = new MutationObserver((records) => {
+      const ownNode = containerRef.current;
+      const relevant = records.some((record) => {
+        const node = record.target as Node | null;
+        if (!node) return false;
+        if (ownNode && ownNode.contains(node)) return false;
+        if (node instanceof Element && node.classList.contains("guide-spotlight")) return false;
+        return true;
+      });
+      if (relevant) refreshSteps();
     });
     observer.observe(document.body, {
       childList: true,
@@ -789,22 +799,42 @@ export function AgentMascotHelper({
     }
   }, [tourActive, liveGuide, availableSteps, path, agentStatus]);
 
-  // Maintain docked bottom-right coordinates in translate3d space for smooth flight from corner.
+  // Keep docked and custom coordinates clamped inside viewport across opens, resizes, and rotations.
   useEffect(() => {
-    function syncDocked() {
+    function syncBounds() {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      setViewportWidth(vw);
+      const compact = vw < 640;
       const box = containerRef.current?.getBoundingClientRect();
-      const boxW = box?.width && box.width > 40 ? box.width : open ? 336 : 80;
-      const boxH = box?.height && box.height > 40 ? box.height : open ? 320 : 94;
+      const fallbackW = open ? Math.min(336, vw - 24) : compact ? 66 : 80;
+      const fallbackH = open ? 320 : compact ? 76 : 94;
+      const boxW = box?.width && box.width > 40 ? box.width : fallbackW;
+      const boxH = box?.height && box.height > 40 ? box.height : fallbackH;
       setDockedCoords({
-        x: Math.max(14, vw - boxW - 20),
-        y: Math.max(74, vh - boxH - 20),
+        x: clamp(vw - boxW - 16, 12, Math.max(12, vw - boxW - 12)),
+        y: clamp(vh - boxH - 16, 72, Math.max(72, vh - boxH - 12)),
       });
+      setCustomCoords((prev) =>
+        prev
+          ? {
+              x: clamp(prev.x, 12, Math.max(12, vw - boxW - 12)),
+              y: clamp(prev.y, 72, Math.max(72, vh - boxH - 12)),
+            }
+          : null,
+      );
     }
-    syncDocked();
-    window.addEventListener("resize", syncDocked, { passive: true });
-    return () => window.removeEventListener("resize", syncDocked);
+    syncBounds();
+    window.addEventListener("resize", syncBounds, { passive: true });
+    let resizeObserver: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined" && containerRef.current) {
+      resizeObserver = new ResizeObserver(syncBounds);
+      resizeObserver.observe(containerRef.current);
+    }
+    return () => {
+      window.removeEventListener("resize", syncBounds);
+      resizeObserver?.disconnect();
+    };
   }, [open, tourActive]);
 
   // Track cursor gaze & 3D tilt when in free mode.
@@ -855,7 +885,11 @@ export function AgentMascotHelper({
       return;
     }
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    targetEl.scrollIntoView?.({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+    const isMobile = window.innerWidth < 768;
+    targetEl.scrollIntoView?.({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: isMobile ? "start" : "center",
+    });
   }, [activeGuideStep]);
 
   // Keep spotlight ring & smart non-overlapping mascot position synced on scroll/resize.
@@ -882,16 +916,26 @@ export function AgentMascotHelper({
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const box = containerRef.current?.getBoundingClientRect();
-      const boxW = box?.width && box.width > 80 ? box.width : 336;
+      const boxW = box?.width && box.width > 80 ? box.width : Math.min(336, vw - 24);
       const boxH = box?.height && box.height > 80 ? box.height : 310;
-      const margin = 14;
+      const margin = 12;
       const topSafe = 74;
 
       let nextX = vw - boxW - margin;
       let nextY = vh - boxH - margin;
       let nextSide: DockSide = "docked";
 
-      if (rect.width > 0 || rect.height > 0) {
+      if (vw < 768) {
+        nextX = (vw - boxW) / 2;
+        const targetCenterY = rect.top + rect.height / 2;
+        if (rect.height > 0 && targetCenterY > vh * 0.55 && rect.top - topSafe >= boxH + 16) {
+          nextY = topSafe;
+          nextSide = "top";
+        } else {
+          nextY = vh - boxH - margin;
+          nextSide = "bottom";
+        }
+      } else if (rect.width > 0 || rect.height > 0) {
         if (vw - rect.right >= boxW + 24) {
           nextX = rect.right + 16;
           nextY = rect.top + rect.height / 2 - boxH / 2;
@@ -1093,6 +1137,7 @@ export function AgentMascotHelper({
   const activeCoords = tourActive && guidedCoords ? guidedCoords : (customCoords ?? dockedCoords);
   const mood: MascotMood = activeGuideStep?.mood ?? (tourActive ? "guiding" : "idle");
   const alignStart = tourActive && dockSide === "right";
+  const isCompact = viewportWidth < 640;
 
   return (
     <>
@@ -1132,7 +1177,7 @@ export function AgentMascotHelper({
             id={bubbleId}
             role="region"
             aria-label="Recomendaciones del agente guía"
-            className="relative w-84 max-w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-900/15"
+            className="relative w-[min(21rem,calc(100vw-1.5rem))] max-w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-900/15"
           >
             <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -1308,7 +1353,14 @@ export function AgentMascotHelper({
           aria-label={open ? "Ocultar agente guía" : "Abrir agente guía"}
           className="mascot-trigger mascot-drag-handle relative inline-flex items-center justify-center rounded-2xl bg-transparent p-1 focus-visible:outline-2 focus-visible:outline-brand-cobalt"
         >
-          <AgentClipAvatar size={84} mood={mood} gaze={gaze} tilt={tilt} animated decorative />
+          <AgentClipAvatar
+            size={isCompact ? 62 : 84}
+            mood={mood}
+            gaze={gaze}
+            tilt={tilt}
+            animated
+            decorative
+          />
         </button>
       </aside>
     </>

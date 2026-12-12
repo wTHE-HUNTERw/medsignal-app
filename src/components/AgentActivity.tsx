@@ -60,7 +60,7 @@ export function AgentActivity({ activity }: { activity?: PortalCase["agentActivi
         ) : (
           <Clock3 aria-hidden="true" className="mt-1 shrink-0 text-brand-navy" size={22} />
         )}
-        <div>
+        <div className="min-w-0">
           <h2 className="font-display text-xl font-bold text-brand-navy">Actividad del agente</h2>
           <p role="status" className="text-sm font-semibold text-brand-navy">
             {title}
@@ -91,7 +91,7 @@ export function AgentActivity({ activity }: { activity?: PortalCase["agentActivi
                   size={17}
                 />
               )}
-              <div>
+              <div className="min-w-0">
                 <p className="font-medium text-brand-navy">{step.label}</p>
                 <p className="text-xs text-slate-600">{step.detail}</p>
               </div>

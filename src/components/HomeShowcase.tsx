@@ -346,7 +346,7 @@ export function HomeShowcase({
               </p>
             </div>
             <div
-              className="inline-flex rounded-xl border border-slate-200 bg-surface-studio p-1"
+              className="inline-flex w-full flex-wrap rounded-xl border border-slate-200 bg-surface-studio p-1 sm:w-auto"
               role="group"
               aria-label="Método de identificación"
             >
@@ -427,7 +427,7 @@ export function HomeShowcase({
               </p>
             </div>
 
-            <button className="action min-h-12 sm:mt-[3.35rem]" type="submit">
+            <button className="action min-h-12 w-full sm:mt-[3.35rem] sm:w-auto" type="submit">
               <Search size={17} aria-hidden="true" /> Buscar equipo
             </button>
           </form>

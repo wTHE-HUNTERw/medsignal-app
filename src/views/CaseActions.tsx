@@ -286,13 +286,13 @@ export function CaseActions({
                 <dl className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
                   <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5">
                     <dt className="text-slate-500">Certificación</dt>
-                    <dd className="mt-0.5 font-mono font-semibold text-brand-navy">
+                    <dd className="mt-0.5 wrap-anywhere font-mono font-semibold text-brand-navy">
                       {order.certification}
                     </dd>
                   </div>
                   <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5">
                     <dt className="text-slate-500">Técnico asignado</dt>
-                    <dd className="mt-0.5 font-mono font-semibold text-brand-navy">
+                    <dd className="mt-0.5 wrap-anywhere font-mono font-semibold text-brand-navy">
                       {order.technicianId}
                     </dd>
                   </div>
@@ -306,7 +306,7 @@ export function CaseActions({
                   {order.approvedBy && (
                     <div className="rounded-lg border border-slate-100 bg-surface-studio/70 p-2.5 sm:col-span-2">
                       <dt className="text-slate-500">Aprobada por</dt>
-                      <dd className="mt-0.5 font-mono font-semibold text-brand-navy">
+                      <dd className="mt-0.5 wrap-anywhere font-mono font-semibold text-brand-navy">
                         {order.approvedBy}
                       </dd>
                     </div>

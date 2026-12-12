@@ -329,6 +329,11 @@
     outline-offset: 2px;
   }
 
+  [data-guide] {
+    scroll-margin-top: 5.5rem;
+    scroll-margin-bottom: 16rem;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

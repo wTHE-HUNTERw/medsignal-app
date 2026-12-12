@@ -243,7 +243,7 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
                     className="group flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-blue-50"
                     onClick={() => onNavigate(`/casos/${item.id}`)}
                   >
-                    <span>
+                    <span className="min-w-0 flex-1">
                       <span className="block font-mono text-sm font-semibold text-brand-cobalt">
                         {item.ref}
                       </span>
@@ -414,7 +414,8 @@ export function Report({
           sessionStorage.setItem(`medservice.upload-error.${created.id}`, messageOf(uploadError));
         }
       }
-      if (created.status === "DRAFT" && ready) sessionStorage.setItem(`medservice.auto-start.${created.id}`, '1');
+      if (created.status === "DRAFT" && ready)
+        sessionStorage.setItem(`medservice.auto-start.${created.id}`, "1");
       onNavigate(`/casos/${created.id}`);
     } catch (submitError) {
       fail(messageOf(submitError));
@@ -590,14 +591,30 @@ export function Tracking({
   const replyId = useId();
   const startedCase = useRef<string | null>(null);
   useEffect(() => {
-    if (data?.status !== 'DRAFT' || startedCase.current === id || warning || sessionStorage.getItem(`medservice.auto-start.${id}`) !== '1') return;
+    if (
+      data?.status !== "DRAFT" ||
+      startedCase.current === id ||
+      warning ||
+      sessionStorage.getItem(`medservice.auto-start.${id}`) !== "1"
+    )
+      return;
     startedCase.current = id;
     setBusy(true);
-    void write(`${casePath(id)}/submit`, undefined, { caseToken: access.caseToken, token: access.token }, `start-agent:${id}`)
-      .catch(error => { warn(messageOf(error)); })
+    void write(
+      `${casePath(id)}/submit`,
+      undefined,
+      { caseToken: access.caseToken, token: access.token },
+      `start-agent:${id}`,
+    )
+      .catch((error) => {
+        warn(messageOf(error));
+      })
       .finally(() => {
         sessionStorage.removeItem(`medservice.auto-start.${id}`);
-        if (startedCase.current === id) { setBusy(false); refresh(); }
+        if (startedCase.current === id) {
+          setBusy(false);
+          refresh();
+        }
       });
   }, [id, data?.status, warning, access.caseToken, access.token, refresh]);
 
@@ -740,7 +757,7 @@ export function Tracking({
                 </span>
               )}
             </div>
-            <ol className="grid gap-2 sm:grid-cols-4">
+            <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {progressStages.map((item, index) => {
                 const done = data.status !== "CANCELLED" && index < stage;
                 const current = data.status !== "CANCELLED" && index === stage;
