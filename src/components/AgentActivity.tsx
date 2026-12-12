@@ -1,0 +1,29 @@
+import { CheckCircle2, CircleAlert, Clock3, LoaderCircle, ShieldAlert } from 'lucide-react';
+import type { PortalCase } from '@/lib/api';
+
+const states = {
+  RUNNING: ['Agente en ejecución', 'Consulta herramientas y guarda los resultados. Esta vista se actualiza periódicamente.'],
+  WAITING_FOR_INFORMATION: ['Necesita un dato tuyo', 'Responde la pregunta de abajo. El agente retomará la preparación con tu respuesta.'],
+  WAITING_FOR_APPROVAL: ['Propuesta lista para aprobar', 'El borrador está guardado. Coordinación debe aprobar antes de confirmar la visita.'],
+  WAITING_FOR_REVIEW: ['Requiere revisión de coordinación', 'No se ejecutarán acciones externas mientras el caso esté pendiente de revisión.'],
+  SAFETY_BLOCKED: ['Acciones bloqueadas por seguridad', 'El caso está escalado. Solo el responsable autorizado puede permitir que continúe. No esperes al agente ante una emergencia.'],
+  FAILED: ['Ejecución incompleta', 'Tu reporte sigue guardado. Coordinación debe revisar el error o reintentar el análisis.'],
+  COMPLETE: ['Preparación completada', 'Consulta los resultados y el estado del servicio. Esto no confirma una visita ni libera el equipo.'],
+  IDLE: ['Pendiente de iniciar', 'Se mostrarán únicamente acciones realmente ejecutadas. Si no inicia, revisa el envío del reporte en Evidencia.'],
+} as const;
+
+export function AgentActivity({ activity }: { activity?: PortalCase['agentActivity'] }) {
+  if (!activity) return null;
+  const [title, next] = Object.hasOwn(states, activity.status) ? states[activity.status as keyof typeof states] : states.IDLE;
+  return <section aria-label="Actividad del agente" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+    <div className="flex items-start gap-3">
+      {activity.status === 'RUNNING' ? <LoaderCircle aria-hidden="true" className="mt-1 shrink-0 animate-spin text-brand-navy" size={22} /> : activity.status === 'SAFETY_BLOCKED' ? <ShieldAlert aria-hidden="true" className="mt-1 shrink-0 text-red-700" size={22} /> : <Clock3 aria-hidden="true" className="mt-1 shrink-0 text-brand-navy" size={22} />}
+      <div><h2 className="font-display text-xl font-bold text-brand-navy">Actividad del agente</h2><p role="status" className="text-sm font-semibold text-brand-navy">{title}</p><p className="mt-1 text-sm text-slate-600">{next}</p></div>
+    </div>
+    {activity.steps.length > 0 && <ol className="mt-4 space-y-2">{activity.steps.map(step => <li key={step.id} className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+      {step.status === 'RUNNING' ? <LoaderCircle aria-label="En ejecución" className="mt-0.5 shrink-0 animate-spin text-brand-navy" size={17} /> : step.status === 'FAILED' ? <CircleAlert aria-label="No completado" className="mt-0.5 shrink-0 text-red-700" size={17} /> : <CheckCircle2 aria-label="Completado" className="mt-0.5 shrink-0 text-emerald-700" size={17} />}
+      <div><p className="font-medium text-brand-navy">{step.label}</p><p className="text-xs text-slate-600">{step.detail}</p></div>
+    </li>)}</ol>}
+    <p className="mt-3 text-xs text-slate-500">Registro de ejecuciones reales, no del razonamiento interno del modelo. Datos del catálogo configurado; en demo son sintéticos.</p>
+  </section>;
+}

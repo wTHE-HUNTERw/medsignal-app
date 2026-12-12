@@ -32,6 +32,30 @@ async function report(description: string) {
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('Conversación de servicio', () => {
+  it('orienta la primera pregunta al síntoma y omite preguntas con respuesta conocida', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const noise = await report('Hace ruido al arrancar.');
+    const image = await report('La pantalla se ve rara.');
+    expect(noise.item.question).toContain('el ruido reportado');
+    expect(image.item.question).toContain('el problema de imagen');
+    const unavailable = await report('El equipo no enciende.');
+    expect(unavailable.item.question).toContain('otro equipo');
+    expect(unavailable.item.question).not.toContain('completamente');
+    const complete = await report('El equipo no funciona. Sin respaldo.');
+    expect(complete.item.question).toBeUndefined();
+    expect(complete.item.order?.status).toBe('DRAFT');
+  });
+
+  it('interpreta respuestas breves por el campo pendiente aunque haya mensajes informativos intermedios', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const { item, send } = await report('Hace ruido.');
+    expect(item.messages.at(-1)?.questionField).toBe('operationalImpact');
+    item.messages.push({ id: 'informative-note', at: new Date().toISOString(), author: 'AGENT', content: 'Información general adicional del equipo.' });
+    await send('Sí');
+    expect(item.intake?.operationalImpact).toBe('UNAVAILABLE');
+    expect(item.messages.at(-1)?.questionField).toBe('backupAvailable');
+  });
+
   it('no escala negaciones de calor, humo, chispas ni olor', async () => {
     vi.stubEnv('GEMINI_API_KEY', '');
     for (const text of [
@@ -85,7 +109,7 @@ describe('Conversación de servicio', () => {
     }) }] } }] }));
     vi.stubGlobal('fetch', fetcher);
     const { item } = await report('La imagen va y viene');
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(2); // Extraction, then bounded planner (invalid mock -> local fallback).
     const request = fetcher.mock.calls[0] as unknown as [string, RequestInit];
     expect(request[0]).toContain('generativelanguage.googleapis.com');
     expect(String(request[1].body)).toContain('Medical device service');

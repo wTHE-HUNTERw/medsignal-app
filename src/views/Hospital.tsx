@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   CalendarClock,
@@ -41,6 +41,7 @@ import {
   Workspace,
 } from "@/components/Workspace";
 import { SafetyNotice } from "@/components/SafetyNotice";
+import { AgentActivity } from "@/components/AgentActivity";
 
 const demoQr = "/r/demo-ultrago-200-ug2-001847";
 const demoSerial = "UG2-001847";
@@ -389,7 +390,9 @@ export function Report({
     if (busy || (!text && !photo) || (photo && !confirmed)) return;
     setBusy(true);
     fail("");
-    const body = { ...(text && { description: text }), deferAnalysis: Boolean(photo) };
+    // Obtain the case ID first, then run inside a submit request from Tracking.
+    // This lets polling show real progress without background worker timers.
+    const body = { ...(text && { description: text }), deferAnalysis: true };
     const signature = JSON.stringify(body);
     if (createdRef.current?.signature !== signature)
       createdRef.current = { signature, key: crypto.randomUUID() };
@@ -401,16 +404,17 @@ export function Report({
         createdRef.current.key,
       );
       trackCase({ id: created.id, ref: created.ref, token: created.caseToken });
+      let ready = true;
       if (photo) {
         const credentials = { caseToken: created.caseToken };
         try {
           await uploadPhoto(created.id, photo, credentials);
-          if (created.status === "DRAFT")
-            await write(`${casePath(created.id)}/submit`, undefined, credentials);
         } catch (uploadError) {
+          ready = false;
           sessionStorage.setItem(`medservice.upload-error.${created.id}`, messageOf(uploadError));
         }
       }
+      if (created.status === "DRAFT" && ready) sessionStorage.setItem(`medservice.auto-start.${created.id}`, '1');
       onNavigate(`/casos/${created.id}`);
     } catch (submitError) {
       fail(messageOf(submitError));
@@ -584,6 +588,18 @@ export function Tracking({
   );
   const [success, setSuccess] = useState("");
   const replyId = useId();
+  const startedCase = useRef<string | null>(null);
+  useEffect(() => {
+    if (data?.status !== 'DRAFT' || startedCase.current === id || warning || sessionStorage.getItem(`medservice.auto-start.${id}`) !== '1') return;
+    startedCase.current = id;
+    setBusy(true);
+    void write(`${casePath(id)}/submit`, undefined, { caseToken: access.caseToken, token: access.token }, `start-agent:${id}`)
+      .catch(error => { warn(messageOf(error)); })
+      .finally(() => {
+        sessionStorage.removeItem(`medservice.auto-start.${id}`);
+        if (startedCase.current === id) { setBusy(false); refresh(); }
+      });
+  }, [id, data?.status, warning, access.caseToken, access.token, refresh]);
 
   async function perform(operation: () => Promise<unknown>, message: string) {
     if (busy) return;
@@ -761,6 +777,7 @@ export function Tracking({
                 </div>
               )}
               <SafetyNotice data={data} />
+              <AgentActivity activity={data.agentActivity} />
 
               <Panel
                 title="Estado del servicio"

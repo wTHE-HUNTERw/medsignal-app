@@ -301,8 +301,8 @@ export function AssistantLimitationsNotice({
         <div className="space-y-1 leading-relaxed">
           <p className="font-semibold">Agente automatizado con limitaciones de razonamiento</p>
           <p>
-            El agente automatizado analiza únicamente el texto escrito y aplica reglas fijas de
-            seguridad: no interpreta fotografías, no realiza diagnóstico clínico ni físico y toda
+            El agente automatizado consulta el catálogo, revisa antecedentes y prepara borradores con
+            controles de seguridad: no interpreta fotografías, no realiza diagnóstico clínico ni físico y toda
             recomendación requiere validación humana.
           </p>
         </div>
@@ -324,8 +324,9 @@ export function AssistantLimitationsNotice({
           </p>
           <p>
             Los mensajes de <span className="font-semibold">Agente automatizado</span> se generan
-            con modelos y reglas de apoyo: puede pedir aclaraciones ante descripciones breves o
-            ambiguas, no interpreta imágenes y no sustituye la evaluación de ingeniería biomédica.
+            con modelos y herramientas de apoyo: consulta cobertura, historial y documentos,
+            comprueba candidatos y prepara una orden pendiente de aprobación. Pregunta solo por
+            datos necesarios que faltan; no interpreta imágenes ni sustituye la evaluación de ingeniería biomédica.
             Ante riesgo inmediato, activa el protocolo del hospital y marca al{" "}
             <span className="font-semibold">911</span>.
           </p>
@@ -348,7 +349,7 @@ export function AssistantLimitationsNotice({
           <p>
             El agente automatizado tiene{" "}
             <span className="font-semibold">limitaciones de razonamiento</span>: ordena la
-            descripción escrita y sugiere preguntas de triaje, pero{" "}
+            descripción escrita, consulta herramientas y guarda propuestas de servicio, pero{" "}
             <span className="font-semibold">no diagnostica equipos</span>,{" "}
             <span className="font-semibold">no analiza fotografías automáticamente</span> y{" "}
             <span className="font-semibold">

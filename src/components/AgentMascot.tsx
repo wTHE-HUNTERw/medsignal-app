@@ -218,7 +218,7 @@ function tipsForPath(path: string): MascotTip[] {
     return [
       {
         title: "Alcance del agente automatizado",
-        body: "El agente tiene limitaciones de razonamiento: ordena el texto del reporte y sugiere preguntas, pero toda decisión técnica la valida coordinación humana.",
+        body: "El agente tiene limitaciones de razonamiento: consulta el catálogo, revisa antecedentes y prepara borradores. Puedes seguir sus acciones reales en Actividad del agente; las visitas requieren aprobación humana.",
       },
       {
         title: "4 datos que agilizan el triaje",

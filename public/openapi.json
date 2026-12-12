@@ -1026,6 +1026,7 @@
                     "safetyEscalated": {
                       "type": "boolean"
                     },
+                    "agentActivity": {"type":"object","additionalProperties":false,"required":["status","runId","steps"],"properties":{"status":{"type":"string","enum":["SAFETY_BLOCKED","RUNNING","FAILED","WAITING_FOR_INFORMATION","WAITING_FOR_APPROVAL","WAITING_FOR_REVIEW","COMPLETE","IDLE"]},"runId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"steps":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","label","status","detail"],"properties":{"id":{"type":"string"},"label":{"type":"string"},"status":{"type":"string","enum":["RUNNING","OK","FAILED"]},"detail":{"type":"string"}}}}}},
                     "schedule": {
                       "anyOf": [
                         {
@@ -1420,6 +1421,7 @@
                     "safetyEscalated": {
                       "type": "boolean"
                     },
+                    "agentActivity": {"type":"object","additionalProperties":false,"required":["status","runId","steps"],"properties":{"status":{"type":"string","enum":["SAFETY_BLOCKED","RUNNING","FAILED","WAITING_FOR_INFORMATION","WAITING_FOR_APPROVAL","WAITING_FOR_REVIEW","COMPLETE","IDLE"]},"runId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"steps":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","label","status","detail"],"properties":{"id":{"type":"string"},"label":{"type":"string"},"status":{"type":"string","enum":["RUNNING","OK","FAILED"]},"detail":{"type":"string"}}}}}},
                     "schedule": {
                       "anyOf": [
                         {
@@ -2172,6 +2174,7 @@
                     "safetyEscalated": {
                       "type": "boolean"
                     },
+                    "agentActivity": {"type":"object","additionalProperties":false,"required":["status","runId","steps"],"properties":{"status":{"type":"string","enum":["SAFETY_BLOCKED","RUNNING","FAILED","WAITING_FOR_INFORMATION","WAITING_FOR_APPROVAL","WAITING_FOR_REVIEW","COMPLETE","IDLE"]},"runId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"steps":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","label","status","detail"],"properties":{"id":{"type":"string"},"label":{"type":"string"},"status":{"type":"string","enum":["RUNNING","OK","FAILED"]},"detail":{"type":"string"}}}}}},
                     "schedule": {
                       "anyOf": [
                         {
@@ -2566,6 +2569,7 @@
                     "safetyEscalated": {
                       "type": "boolean"
                     },
+                    "agentActivity": {"type":"object","additionalProperties":false,"required":["status","runId","steps"],"properties":{"status":{"type":"string","enum":["SAFETY_BLOCKED","RUNNING","FAILED","WAITING_FOR_INFORMATION","WAITING_FOR_APPROVAL","WAITING_FOR_REVIEW","COMPLETE","IDLE"]},"runId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"steps":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","label","status","detail"],"properties":{"id":{"type":"string"},"label":{"type":"string"},"status":{"type":"string","enum":["RUNNING","OK","FAILED"]},"detail":{"type":"string"}}}}}},
                     "schedule": {
                       "anyOf": [
                         {
@@ -3101,6 +3105,7 @@
                     "safetyEscalated": {
                       "type": "boolean"
                     },
+                    "agentActivity": {"type":"object","additionalProperties":false,"required":["status","runId","steps"],"properties":{"status":{"type":"string","enum":["SAFETY_BLOCKED","RUNNING","FAILED","WAITING_FOR_INFORMATION","WAITING_FOR_APPROVAL","WAITING_FOR_REVIEW","COMPLETE","IDLE"]},"runId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"steps":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","label","status","detail"],"properties":{"id":{"type":"string"},"label":{"type":"string"},"status":{"type":"string","enum":["RUNNING","OK","FAILED"]},"detail":{"type":"string"}}}}}},
                     "schedule": {
                       "anyOf": [
                         {
@@ -5812,6 +5817,7 @@
                     "safetyEscalated": {
                       "type": "boolean"
                     },
+                    "agentActivity": {"type":"object","additionalProperties":false,"required":["status","runId","steps"],"properties":{"status":{"type":"string","enum":["SAFETY_BLOCKED","RUNNING","FAILED","WAITING_FOR_INFORMATION","WAITING_FOR_APPROVAL","WAITING_FOR_REVIEW","COMPLETE","IDLE"]},"runId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"steps":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","label","status","detail"],"properties":{"id":{"type":"string"},"label":{"type":"string"},"status":{"type":"string","enum":["RUNNING","OK","FAILED"]},"detail":{"type":"string"}}}}}},
                     "schedule": {
                       "anyOf": [
                         {
@@ -6269,6 +6275,7 @@
                                 }
                               }
                             },
+                            "nextQuestionField": {"type":"string","enum":["operationalImpact","backupAvailable","affectedTransducers"]},
                             "nextBestQuestion": {
                               "anyOf": [
                                 {
@@ -6805,7 +6812,7 @@
                                     {
                                       "type": "string",
                                       "enum": [
-                                        "OK"
+                                        "OK", "RUNNING"
                                       ]
                                     },
                                     {
@@ -9510,7 +9517,7 @@
                                     {
                                       "type": "string",
                                       "enum": [
-                                        "OK"
+                                        "OK", "RUNNING"
                                       ]
                                     },
                                     {
@@ -11208,6 +11215,7 @@
                     "safetyEscalated": {
                       "type": "boolean"
                     },
+                    "agentActivity": {"type":"object","additionalProperties":false,"required":["status","runId","steps"],"properties":{"status":{"type":"string","enum":["SAFETY_BLOCKED","RUNNING","FAILED","WAITING_FOR_INFORMATION","WAITING_FOR_APPROVAL","WAITING_FOR_REVIEW","COMPLETE","IDLE"]},"runId":{"anyOf":[{"type":"string","format":"uuid"},{"type":"null"}]},"steps":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","label","status","detail"],"properties":{"id":{"type":"string"},"label":{"type":"string"},"status":{"type":"string","enum":["RUNNING","OK","FAILED"]},"detail":{"type":"string"}}}}}},
                     "schedule": {
                       "anyOf": [
                         {
@@ -11665,6 +11673,7 @@
                                 }
                               }
                             },
+                            "nextQuestionField": {"type":"string","enum":["operationalImpact","backupAvailable","affectedTransducers"]},
                             "nextBestQuestion": {
                               "anyOf": [
                                 {
@@ -12201,7 +12210,7 @@
                                     {
                                       "type": "string",
                                       "enum": [
-                                        "OK"
+                                        "OK", "RUNNING"
                                       ]
                                     },
                                     {
