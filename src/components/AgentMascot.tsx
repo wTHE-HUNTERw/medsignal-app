@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import type { ClipPose } from "./clipScene";
+import { useClipRoaming } from "./useClipRoaming";
 
 const DISMISS_STORAGE_KEY = "medservice.mascot.dismissed";
 
@@ -46,7 +47,6 @@ type RectBox = {
 };
 
 type DockSide = "right" | "left" | "bottom" | "top" | "docked";
-type RoamingPosition = { x: number; y: number; duration: number };
 
 const guideCatalog: { match: (path: string) => boolean; steps: GuideStep[] }[] = [
   {
@@ -390,6 +390,7 @@ type ClipAvatarProps = {
   mood?: MascotMood;
   gaze?: ClipPose["gaze"];
   tilt?: ClipPose["tilt"];
+  travel?: ClipPose["travel"];
   animated?: boolean;
   decorative?: boolean;
   className?: string;
@@ -400,19 +401,20 @@ export function AgentClipAvatar({
   mood = "idle",
   gaze = { x: 0, y: 0 },
   tilt = { rx: 0, ry: 0 },
+  travel,
   animated = false,
   decorative = true,
   className = "",
 }: ClipAvatarProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const pose = useRef<ClipPose>({ mood, gaze, tilt, animated });
+  const pose = useRef<ClipPose>({ mood, gaze, tilt, travel, animated });
   const scene = useRef<{ update: () => void; dispose: () => void } | undefined>(undefined);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    pose.current = { mood, gaze, tilt, animated };
+    pose.current = { mood, gaze, tilt, travel, animated };
     scene.current?.update();
-  }, [mood, gaze, tilt, animated]);
+  }, [mood, gaze, tilt, travel, animated]);
 
   useEffect(() => {
     // Keep the initial illustration while the geometry loads or when WebGL is unavailable.
@@ -746,7 +748,6 @@ export function AgentMascotHelper({
   const [viewportWidth, setViewportWidth] = useState(1024);
   const [spotlightRect, setSpotlightRect] = useState<RectBox | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [roamingPosition, setRoamingPosition] = useState<RoamingPosition | null>(null);
   const [pointerOverClip, setPointerOverClip] = useState(false);
   const [focusInsideClip, setFocusInsideClip] = useState(false);
   const [gaze, setGaze] = useState({ x: 0, y: 0 });
@@ -755,7 +756,6 @@ export function AgentMascotHelper({
   const containerRef = useRef<HTMLElement>(null);
   const pausedPathRef = useRef<string | null>(null);
   const lastReactedAgentRef = useRef<string | null>(null);
-  const nextCornerRef = useRef(0);
   const nextRoamDelayRef = useRef(4000);
   const dragRef = useRef<{
     pointerId: number;
@@ -767,6 +767,13 @@ export function AgentMascotHelper({
   } | null>(null);
   const suppressClickRef = useRef(false);
   const bubbleId = useId();
+  const travel = useClipRoaming({
+    container: containerRef,
+    dock: dockedCoords,
+    enabled: !open && !tourActive && !customCoords && !isDragging,
+    paused: pointerOverClip || focusInsideClip,
+    startDelay: nextRoamDelayRef,
+  });
 
   const tips = tipsForPath(path);
   const tipIndex = tipState.path === path ? tipState.index % tips.length : 0;
@@ -901,74 +908,6 @@ export function AgentMascotHelper({
     };
   }, [open, tourActive]);
 
-  // The closed mascot travels along the perimeter. The guided tour and drag take priority.
-  useEffect(() => {
-    if (
-      !dockedCoords || open || tourActive || customCoords || isDragging ||
-      pointerOverClip || focusInsideClip
-    ) return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let timer: number | undefined;
-
-    function schedule(delay: number) {
-      window.clearTimeout(timer);
-      if (!document.hidden && !reducedMotion.matches) timer = window.setTimeout(moveToNextCorner, delay);
-    }
-
-    function moveToNextCorner() {
-      const box = containerRef.current?.getBoundingClientRect();
-      if (!box || dragRef.current) {
-        schedule(3000);
-        return;
-      }
-      if (document.activeElement?.matches("input, textarea, select, [contenteditable]")) {
-        schedule(3000);
-        return;
-      }
-
-      const left = 16;
-      const right = Math.max(left, window.innerWidth - box.width - 16);
-      const bottom = Math.max(12, window.innerHeight - box.height - 16);
-      const top = Math.min(bottom, window.innerWidth < 640 ? 76 : 88);
-      const corners = [
-        { x: left, y: bottom },
-        { x: left, y: top },
-        { x: right, y: top },
-        { x: right, y: bottom },
-      ];
-      const corner = corners[nextCornerRef.current]!;
-      nextCornerRef.current = (nextCornerRef.current + 1) % corners.length;
-      const distance = Math.hypot(corner.x - box.left, corner.y - box.top);
-      const duration = clamp(distance * 2.1, 700, 2400);
-      setRoamingPosition({ ...corner, duration });
-      schedule(duration + 5000);
-    }
-
-    function syncVisibilityAndMotion() {
-      if (reducedMotion.matches) setRoamingPosition(null);
-      schedule(4000);
-    }
-
-    schedule(nextRoamDelayRef.current);
-    nextRoamDelayRef.current = 4000;
-    document.addEventListener("visibilitychange", syncVisibilityAndMotion);
-    reducedMotion.addEventListener("change", syncVisibilityAndMotion);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", syncVisibilityAndMotion);
-      reducedMotion.removeEventListener("change", syncVisibilityAndMotion);
-    };
-  }, [dockedCoords, open, tourActive, customCoords, isDragging, pointerOverClip, focusInsideClip]);
-
-  useEffect(() => {
-    function resetRoamingBounds() {
-      setRoamingPosition(null);
-      nextCornerRef.current = 0;
-    }
-    window.addEventListener("resize", resetRoamingBounds);
-    return () => window.removeEventListener("resize", resetRoamingBounds);
-  }, []);
-
   // Track cursor gaze & 3D tilt when in free mode.
   useEffect(() => {
     if (tourActive) return;
@@ -977,15 +916,15 @@ export function AgentMascotHelper({
       if (dragRef.current) return;
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
-        const el = containerRef.current;
+        const el = containerRef.current?.querySelector(".mascot-trigger");
         if (!el) return;
         const rect = el.getBoundingClientRect();
-        const cx = rect.left + rect.width - 38;
-        const cy = rect.top + rect.height - 54;
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
         const dx = event.clientX - cx;
         const dy = event.clientY - cy;
         const dist = Math.hypot(dx, dy) || 1;
-        const factor = Math.min(dist / 260, 1);
+        const factor = Math.min(dist / 100, 1) * Math.min(1, 360 / dist);
         const nx = (dx / dist) * factor;
         const ny = (dy / dist) * factor;
         setGaze({ x: nx, y: ny });
@@ -1145,10 +1084,8 @@ export function AgentMascotHelper({
         pausedPathRef.current = path;
         setTourActive(false);
         setOpen(false);
-        setRoamingPosition(null);
         setFocusInsideClip(false);
         setPointerOverClip(false);
-        nextCornerRef.current = 0;
         try {
           window.sessionStorage.setItem(DISMISS_STORAGE_KEY, "1");
         } catch {
@@ -1164,10 +1101,8 @@ export function AgentMascotHelper({
     pausedPathRef.current = path;
     setTourActive(false);
     setOpen(false);
-    setRoamingPosition(null);
     setFocusInsideClip(false);
     setPointerOverClip(false);
-    nextCornerRef.current = 0;
     try {
       window.sessionStorage.setItem(DISMISS_STORAGE_KEY, "1");
     } catch {
@@ -1179,15 +1114,6 @@ export function AgentMascotHelper({
     nextRoamDelayRef.current = 650;
     setCustomCoords(null);
     dismiss();
-  }
-
-  function freezeRoamingPosition() {
-    if (open || !roamingPosition || !roamingPosition.duration) return;
-    const box = containerRef.current?.getBoundingClientRect();
-    if (!box) return;
-    const remaining = Math.hypot(roamingPosition.x - box.left, roamingPosition.y - box.top);
-    if (remaining > 2) nextCornerRef.current = (nextCornerRef.current + 3) % 4;
-    setRoamingPosition({ x: box.left, y: box.top, duration: 0 });
   }
 
   function pauseTour() {
@@ -1204,7 +1130,6 @@ export function AgentMascotHelper({
       dismiss();
       return;
     }
-    setRoamingPosition(null);
     pausedPathRef.current = null;
     try {
       window.sessionStorage.removeItem(DISMISS_STORAGE_KEY);
@@ -1246,7 +1171,6 @@ export function AgentMascotHelper({
     if (event.button !== 0) return;
     const box = containerRef.current?.getBoundingClientRect();
     if (!box) return;
-    freezeRoamingPosition();
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -1266,7 +1190,7 @@ export function AgentMascotHelper({
     if (!drag.moved && Math.hypot(dx, dy) > 5) {
       drag.moved = true;
       setIsDragging(true);
-      setRoamingPosition(null);
+      containerRef.current?.style.removeProperty("translate");
       if (tourActive) {
         pausedPathRef.current = path;
         setTourActive(false);
@@ -1292,10 +1216,9 @@ export function AgentMascotHelper({
     event.currentTarget.releasePointerCapture?.(event.pointerId);
   }
 
-  const roaming = !open && !tourActive && !customCoords ? roamingPosition : null;
   const activeCoords = tourActive && guidedCoords
     ? guidedCoords
-    : (customCoords ?? roaming ?? dockedCoords);
+    : (customCoords ?? dockedCoords);
   const mood: MascotMood = activeGuideStep?.mood ?? (tourActive ? "guiding" : "idle");
   const alignStart = tourActive && dockSide === "right";
   const isCompact = viewportWidth < 640;
@@ -1320,14 +1243,10 @@ export function AgentMascotHelper({
         aria-label="Asistente guía MedService"
         onPointerEnter={(event) => {
           if (event.pointerType !== "mouse") return;
-          freezeRoamingPosition();
           setPointerOverClip(true);
         }}
         onPointerLeave={() => setPointerOverClip(false)}
-        onFocus={() => {
-          freezeRoamingPosition();
-          setFocusInsideClip(true);
-        }}
+        onFocus={() => setFocusInsideClip(true)}
         onBlur={(event) => {
           if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
             setFocusInsideClip(false);
@@ -1339,7 +1258,6 @@ export function AgentMascotHelper({
                 left: 0,
                 top: 0,
                 transform: `translate3d(${activeCoords.x}px, ${activeCoords.y}px, 0)`,
-                transitionDuration: roaming ? `${roaming.duration}ms` : undefined,
               }
             : undefined
         }
@@ -1545,6 +1463,7 @@ export function AgentMascotHelper({
             mood={mood}
             gaze={gaze}
             tilt={tilt}
+            travel={travel}
             animated
             decorative
           />
