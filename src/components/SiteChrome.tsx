@@ -143,6 +143,7 @@ export function SiteFooter({ onNavigate }: Navigation) {
         <div>
           <p className="font-display text-xl font-bold text-white">MedService Agent</p>
           <p className="mt-1 text-sm text-slate-300">Mantenimiento de equipos biomédicos</p>
+          <p className="mt-1 text-sm text-slate-300">Desarrollado por Grupo Tensor IA</p>
         </div>
         <nav
           className="flex flex-wrap gap-x-5 gap-y-3 text-base"
