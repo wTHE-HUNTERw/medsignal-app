@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Compass,
   Crosshair,
-  GripHorizontal,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -291,7 +290,7 @@ function resolveGuideSteps(path: string): GuideStep[] {
 }
 
 export function AgentClipAvatar({
-  size = 64,
+  size = 84,
   mood = "idle",
   gaze = { x: 0, y: 0 },
   tilt = { rx: 0, ry: 0 },
@@ -308,49 +307,42 @@ export function AgentClipAvatar({
   className?: string;
 }) {
   const uid = useId().replace(/:/g, "");
-  const cardGradId = `clip3d-card-${uid}`;
-  const cardEdgeId = `clip3d-edge-${uid}`;
-  const metalBodyId = `clip3d-metal-${uid}`;
-  const metalBackId = `clip3d-back-${uid}`;
+  const metalOuterId = `clip3d-outer-${uid}`;
+  const metalInnerId = `clip3d-inner-${uid}`;
   const scleraId = `clip3d-sclera-${uid}`;
   const shadowId = `clip3d-shadow-${uid}`;
   const crossShadowId = `clip3d-cross-${uid}`;
 
   const gx = clamp(gaze.x, -1, 1);
   const gy = clamp(gaze.y, -1, 1);
-  const pupilDx = gx * 2.8;
-  const pupilDy = gy * 2.4;
-
-  const statusColor =
-    mood === "alert"
-      ? "#D97706"
-      : mood === "success"
-        ? "#059669"
-        : mood === "guiding"
-          ? "#1D4ED8"
-          : "#003B8E";
+  const pupilDx = gx * 3.1;
+  const pupilDy = gy * 2.7;
 
   const leftBrowPath =
     mood === "alert"
-      ? "M24.5 23.5C28.2 21.8 33.4 23.2 37.2 25.4"
+      ? "M25.5 27.5C30 25.2 35.8 26.8 40 29.4"
       : mood === "guiding"
-        ? "M24.5 21.6C28.4 18.2 33.6 18.4 37.5 21.4"
+        ? "M25.5 25.6C30 21.6 36.2 21.8 40.5 25.4"
         : mood === "success"
-          ? "M24.5 21.5C28.2 18.5 33.5 18.5 37.2 21.2"
-          : "M24.8 22.8C28.5 19.8 33.5 19.8 37.2 22.4";
+          ? "M25.5 25.4C30 22 36 22 40.2 25"
+          : "M26 26.8C30.4 23.2 36 23.2 40 26.2";
 
   const rightBrowPath =
     mood === "alert"
-      ? "M47.8 25.4C51.6 23.2 56.8 21.8 60.5 23.5"
+      ? "M54.5 29.4C58.7 26.8 64.5 25.2 69 27.5"
       : mood === "guiding"
-        ? "M47.8 22.4C51.4 19.8 56.4 20.2 59.8 23.2"
+        ? "M54.5 26.2C58.8 23.2 64.4 23.6 68.5 27"
         : mood === "success"
-          ? "M47.8 21.2C51.5 18.5 56.8 18.5 60.5 21.5"
-          : "M47.8 22.4C51.5 19.8 56.5 19.8 60.2 22.8";
+          ? "M54.5 25C58.8 22 64.8 22 69 25.4"
+          : "M54.5 26.2C58.5 23.2 64.1 23.2 68.5 26.8";
 
-  const backWire =
-    "M40 54.5V29C40 23.6 43.9 19.8 48.5 19.8C53.2 19.8 56.8 23.8 56.8 29.4V57.2C56.8 65.8 50.1 72 42.2 72C34.4 72 28 65.8 28 57.2V24.8";
-  const frontWire = "M28 53.5V24.8C28 15.6 35.1 9 43.8 9C52.6 9 59.8 15.6 59.8 24.8V50.2";
+  // Classic tall vertical Clippy geometry:
+  // Inner nested U-loop -> rises right side into tall top arch -> long left leg -> bottom U-bend -> right outer tip.
+  const innerBackWire = "M42 54V74C42 82.8 48.8 89 56 89C63.2 89 69 82.8 69 74V31";
+  const outerFrontWire =
+    "M69 31C69 17.5 59.8 10 49.5 10C39.2 10 30 17.5 30 31V82C30 96 40.8 105 53 105C65.2 105 76 96 76 82V66";
+
+  const width = Math.round(size * 0.8);
 
   return (
     <div className={`mascot-stage inline-flex shrink-0 items-center justify-center ${className}`}>
@@ -365,264 +357,216 @@ export function AgentClipAvatar({
         }
       >
         <svg
-          width={size}
+          width={width}
           height={size}
-          viewBox="0 0 92 92"
+          viewBox="0 0 96 120"
           fill="none"
           aria-hidden={decorative ? "true" : undefined}
           role={decorative ? undefined : "img"}
         >
-          {!decorative && <title>Mascota 3D guía del agente MedService</title>}
+          {!decorative && <title>Mascota clip 3D guía de MedService</title>}
           <defs>
             <radialGradient id={shadowId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#08111F" stopOpacity="0.3" />
-              <stop offset="68%" stopColor="#08111F" stopOpacity="0.1" />
+              <stop offset="0%" stopColor="#08111F" stopOpacity="0.34" />
+              <stop offset="65%" stopColor="#08111F" stopOpacity="0.12" />
               <stop offset="100%" stopColor="#08111F" stopOpacity="0" />
             </radialGradient>
             <linearGradient
-              id={cardGradId}
-              x1="12"
-              y1="26"
-              x2="78"
-              y2="82"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="55%" stopColor="#F8FAFC" />
-              <stop offset="100%" stopColor="#E2E8F0" />
-            </linearGradient>
-            <linearGradient
-              id={cardEdgeId}
-              x1="12"
-              y1="74"
-              x2="78"
-              y2="84"
+              id={metalInnerId}
+              x1="40"
+              y1="28"
+              x2="70"
+              y2="90"
               gradientUnits="userSpaceOnUse"
             >
               <stop offset="0%" stopColor="#94A3B8" />
-              <stop offset="100%" stopColor="#CBD5E1" />
+              <stop offset="35%" stopColor="#475569" />
+              <stop offset="70%" stopColor="#1E3A8A" />
+              <stop offset="100%" stopColor="#1E293B" />
             </linearGradient>
             <linearGradient
-              id={metalBackId}
+              id={metalOuterId}
               x1="28"
-              y1="18"
-              x2="58"
-              y2="72"
+              y1="10"
+              x2="78"
+              y2="105"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0%" stopColor="#3B6CC4" />
-              <stop offset="50%" stopColor="#0D3475" />
-              <stop offset="100%" stopColor="#071B3E" />
+              <stop offset="0%" stopColor="#F8FAFC" />
+              <stop offset="22%" stopColor="#94A3B8" />
+              <stop offset="48%" stopColor="#475569" />
+              <stop offset="72%" stopColor="#CBD5E1" />
+              <stop offset="88%" stopColor="#3B82F6" stopOpacity="0.72" />
+              <stop offset="100%" stopColor="#1E293B" />
             </linearGradient>
-            <linearGradient
-              id={metalBodyId}
-              x1="25"
-              y1="9"
-              x2="63"
-              y2="56"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0%" stopColor="#9AC0FF" />
-              <stop offset="28%" stopColor="#1E63DB" />
-              <stop offset="60%" stopColor="#003B8E" />
-              <stop offset="86%" stopColor="#0B2147" />
-              <stop offset="100%" stopColor="#4277D6" />
-            </linearGradient>
-            <radialGradient id={scleraId} cx="35%" cy="30%" r="70%">
+            <radialGradient id={scleraId} cx="35%" cy="28%" r="72%">
               <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="68%" stopColor="#F1F5F9" />
+              <stop offset="70%" stopColor="#F1F5F9" />
               <stop offset="100%" stopColor="#CBD5E1" />
             </radialGradient>
-            <filter id={crossShadowId} x="-20%" y="-20%" width="140%" height="140%">
+            <filter id={crossShadowId} x="-25%" y="-15%" width="150%" height="140%">
               <feDropShadow
-                dx="1.2"
-                dy="2"
-                stdDeviation="1.4"
+                dx="1.5"
+                dy="2.5"
+                stdDeviation="1.8"
                 floodColor="#08111F"
-                floodOpacity="0.45"
+                floodOpacity="0.32"
               />
             </filter>
           </defs>
 
-          {/* Ground shadow */}
+          {/* Soft ambient ground shadow directly beneath the bottom clip bend */}
           <ellipse
-            cx="47"
-            cy="83"
-            rx="27"
-            ry="6.5"
+            cx="53"
+            cy="113"
+            rx="22"
+            ry="4.8"
             fill={`url(#${shadowId})`}
             className={animated ? "mascot-shadow-anim" : undefined}
           />
 
-          {/* 3D Clinical Glass Chart Pedestal */}
-          <g>
-            <path
-              d="M13 38.5L70 25.5L81 69.5L22 83.5L13 38.5Z"
-              fill={`url(#${cardEdgeId})`}
-              opacity="0.7"
-            />
-            <path
-              d="M12 36L69 23L80 67L21 81L12 36Z"
-              fill={`url(#${cardGradId})`}
-              stroke="#CBD5E1"
-              strokeWidth="1.4"
-              strokeLinejoin="round"
-            />
-            {/* Beveled top rim */}
-            <path
-              d="M13.5 36.2L68.5 23.6"
-              stroke="#FFFFFF"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-            {/* Faint chart grid lines */}
-            <path d="M16.5 46.5L71 34" stroke="#E2E8F0" strokeWidth="1.1" strokeLinecap="round" />
-            <path d="M18 54.5L73 42" stroke="#E2E8F0" strokeWidth="1.1" strokeLinecap="round" />
-            <path d="M19.5 62.5L75 50" stroke="#E2E8F0" strokeWidth="1.1" strokeLinecap="round" />
-            {/* Biomedical ECG trace */}
-            <path
-              d="M21 71.5L36 68L40 61L45 72.5L49.5 63.5L53.5 66L73 61"
-              stroke="#D91E2A"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            {/* Status indicator dot on chart */}
-            <circle cx="64.5" cy="30.5" r="3" fill={statusColor} stroke="#FFFFFF" strokeWidth="1" />
-          </g>
-
-          {/* 3D Volumetric Paperclip Character */}
+          {/* Pure 3D Volumetric Clippy Character */}
           <g className={animated ? "mascot-float-anim" : undefined}>
-            {/* Back strand: dark rim + metallic fill + subtle highlight */}
+            {/* Inner/back loop */}
             <path
-              d={backWire}
-              stroke="#061329"
-              strokeWidth="11.4"
+              d={innerBackWire}
+              stroke="#0F172A"
+              strokeWidth="10.4"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
             <path
-              d={backWire}
-              stroke={`url(#${metalBackId})`}
-              strokeWidth="9.2"
+              d={innerBackWire}
+              stroke={`url(#${metalInnerId})`}
+              strokeWidth="8.2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
             <path
-              d="M40.6 52V29C40.6 24.4 44.1 21 48.2 21C52.1 21 55.2 24.1 55.4 28.6"
-              stroke="#93C5FD"
+              d="M42.8 55V74C42.8 81.2 48.4 86.5 55 86.5C61.2 86.5 66.5 81.5 67.2 74.5"
+              stroke="#E2E8F0"
               strokeWidth="1.6"
               strokeLinecap="round"
-              opacity="0.55"
+              opacity="0.6"
             />
 
-            {/* Crossing cast shadow where front strand overlaps */}
+            {/* Outer/front loop with 3D drop shadow */}
             <g filter={`url(#${crossShadowId})`}>
-              {/* Front strand: deep ambient edge -> metallic body -> soft reflection -> glossy white specular */}
               <path
-                d={frontWire}
-                stroke="#061329"
-                strokeWidth="12.5"
+                d={outerFrontWire}
+                stroke="#0F172A"
+                strokeWidth="11.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
               <path
-                d={frontWire}
-                stroke={`url(#${metalBodyId})`}
-                strokeWidth="10.2"
+                d={outerFrontWire}
+                stroke={`url(#${metalOuterId})`}
+                strokeWidth="9"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
+              {/* Soft metallic sheen along left & top tube */}
               <path
-                d="M27.2 51V24.8C27.2 16.5 34.4 10 43.2 10C51.2 10 58 15.6 58.6 24.2V48.5"
-                stroke="#C7DEFF"
-                strokeWidth="4.2"
+                d="M29.2 80V31C29.2 18.6 38.2 11.4 48.8 11.4C58.8 11.4 67.2 18 68 29.8"
+                stroke="#E2E8F0"
+                strokeWidth="3.6"
                 strokeLinecap="round"
-                opacity="0.38"
+                opacity="0.52"
               />
+              {/* Crisp glossy specular filament */}
               <path
-                d="M26.5 48V24.8C26.5 16.8 33.8 10.2 42.5 10.2C47.5 10.2 52.1 12.4 55.2 16.1"
+                d="M28.2 76V31C28.2 19.2 37.2 11.5 47.6 11.5C53 11.5 58.2 13.8 61.6 18"
                 stroke="#FFFFFF"
-                strokeWidth="2.0"
+                strokeWidth="1.9"
                 strokeLinecap="round"
-                opacity="0.92"
+                opacity="0.95"
               />
+              {/* Bottom bend highlight */}
               <path
-                d="M59.8 28V48.5"
-                stroke="#7DD3FC"
-                strokeWidth="1.2"
+                d="M34 90C37.5 98.5 45 103 53 103C62 103 70 97.2 73.2 88"
+                stroke="#FFFFFF"
+                strokeWidth="1.6"
                 strokeLinecap="round"
-                opacity="0.45"
+                opacity="0.72"
+              />
+              {/* Cool cobalt studio rim bounce */}
+              <path
+                d="M76.2 68V81.5"
+                stroke="#93C5FD"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                opacity="0.65"
               />
             </g>
 
-            {/* Cast shadow behind eyeballs */}
-            <ellipse cx="32.5" cy="33.5" rx="8.2" ry="8.4" fill="#061329" opacity="0.28" />
-            <ellipse cx="52.5" cy="34.2" rx="8" ry="8.2" fill="#061329" opacity="0.28" />
+            {/* Cast shadow behind eyeballs on wire */}
+            <ellipse cx="37.8" cy="43" rx="10.6" ry="11.5" fill="#0F172A" opacity="0.24" />
+            <ellipse cx="62" cy="43.8" rx="10.4" ry="11.3" fill="#0F172A" opacity="0.24" />
 
-            {/* Left 3D glossy eye */}
+            {/* Left iconic 3D glossy eye */}
             <g>
               <ellipse
-                cx="31.5"
-                cy="31.5"
-                rx="7.6"
-                ry="8.5"
+                cx="36.8"
+                cy="41"
+                rx="10"
+                ry="11.2"
                 fill={`url(#${scleraId})`}
                 stroke="#64748B"
-                strokeWidth="1"
+                strokeWidth="1.15"
               />
               <g transform={`translate(${pupilDx} ${pupilDy})`}>
-                <circle cx="32.2" cy="31.8" r="4.1" fill="#1D4ED8" opacity="0.28" />
-                <circle cx="32.2" cy="31.8" r="3.4" fill="#08111F" />
-                <circle cx="30.9" cy="30.2" r="1.45" fill="#FFFFFF" />
-                <circle cx="33.5" cy="33.2" r="0.65" fill="#FFFFFF" opacity="0.85" />
+                <circle cx="37.4" cy="41.4" r="5" fill="#1D4ED8" opacity="0.22" />
+                <circle cx="37.4" cy="41.4" r="4.3" fill="#08111F" />
+                <circle cx="35.6" cy="39.4" r="1.8" fill="#FFFFFF" />
+                <circle cx="39.2" cy="43.2" r="0.85" fill="#FFFFFF" opacity="0.85" />
               </g>
               {animated && mood !== "alert" && (
                 <ellipse
-                  cx="31.5"
-                  cy="31.5"
-                  rx="7.7"
-                  ry="8.6"
-                  fill="#0B244E"
+                  cx="36.8"
+                  cy="41"
+                  rx="10.1"
+                  ry="11.3"
+                  fill="#475569"
                   className="mascot-eyelid"
-                  opacity="0.95"
+                  opacity="0.92"
                 />
               )}
             </g>
 
-            {/* Right 3D glossy eye */}
+            {/* Right iconic 3D glossy eye */}
             <g>
               <ellipse
-                cx="52"
-                cy="32"
-                rx="7.4"
-                ry="8.3"
+                cx="61"
+                cy="41.8"
+                rx="9.8"
+                ry="11"
                 fill={`url(#${scleraId})`}
                 stroke="#64748B"
-                strokeWidth="1"
+                strokeWidth="1.15"
               />
               <g transform={`translate(${pupilDx} ${pupilDy})`}>
-                <circle cx="51.4" cy="32.3" r="4" fill="#1D4ED8" opacity="0.28" />
-                <circle cx="51.4" cy="32.3" r="3.3" fill="#08111F" />
-                <circle cx="50.2" cy="30.7" r="1.4" fill="#FFFFFF" />
-                <circle cx="52.7" cy="33.6" r="0.65" fill="#FFFFFF" opacity="0.85" />
+                <circle cx="60.4" cy="42.2" r="4.9" fill="#1D4ED8" opacity="0.22" />
+                <circle cx="60.4" cy="42.2" r="4.2" fill="#08111F" />
+                <circle cx="58.7" cy="40.2" r="1.75" fill="#FFFFFF" />
+                <circle cx="62.1" cy="43.8" r="0.8" fill="#FFFFFF" opacity="0.85" />
               </g>
               {animated && mood !== "alert" && (
                 <ellipse
-                  cx="52"
-                  cy="32"
-                  rx="7.5"
-                  ry="8.4"
-                  fill="#0B244E"
+                  cx="61"
+                  cy="41.8"
+                  rx="9.9"
+                  ry="11.1"
+                  fill="#475569"
                   className="mascot-eyelid"
-                  opacity="0.95"
+                  opacity="0.92"
                 />
               )}
             </g>
 
-            {/* Expressive eyebrows */}
-            <path d={leftBrowPath} stroke="#08111F" strokeWidth="2.8" strokeLinecap="round" />
-            <path d={rightBrowPath} stroke="#08111F" strokeWidth="2.8" strokeLinecap="round" />
+            {/* Classic dark arched eyebrows */}
+            <path d={leftBrowPath} stroke="#08111F" strokeWidth="3.2" strokeLinecap="round" />
+            <path d={rightBrowPath} stroke="#08111F" strokeWidth="3.2" strokeLinecap="round" />
           </g>
         </svg>
       </div>
@@ -706,8 +650,8 @@ export function AgentMascotHelper({
         const el = containerRef.current;
         if (!el) return;
         const rect = el.getBoundingClientRect();
-        const cx = rect.left + rect.width - 36;
-        const cy = rect.top + rect.height - 32;
+        const cx = rect.left + rect.width - 38;
+        const cy = rect.top + rect.height - 54;
         const dx = event.clientX - cx;
         const dy = event.clientY - cy;
         const dist = Math.hypot(dx, dy) || 1;
@@ -796,8 +740,8 @@ export function AgentMascotHelper({
       const clampedY = clamp(nextY, topSafe, Math.max(topSafe, vh - boxH - margin));
       setGuidedCoords({ x: clampedX, y: clampedY });
 
-      const mascotCx = clampedX + boxW - 44;
-      const mascotCy = clampedY + boxH - 36;
+      const mascotCx = clampedX + boxW - 40;
+      const mascotCy = clampedY + boxH - 54;
       const targetCx = rect.left + rect.width / 2;
       const targetCy = rect.top + rect.height / 2;
       const dx = targetCx - mascotCx;
@@ -1149,7 +1093,7 @@ export function AgentMascotHelper({
 
             <span
               aria-hidden="true"
-              className="absolute -bottom-2 right-7 size-3.5 rotate-45 border-r border-b border-slate-200 bg-white"
+              className="absolute -bottom-2 right-8 size-3.5 rotate-45 border-r border-b border-slate-200 bg-white"
             />
           </div>
         )}
@@ -1163,22 +1107,9 @@ export function AgentMascotHelper({
           aria-expanded={open}
           aria-controls={bubbleId}
           aria-label={open ? "Ocultar agente guía" : "Abrir agente guía"}
-          className="mascot-trigger mascot-drag-handle flex min-h-16 items-center gap-2 rounded-full border border-slate-200 bg-white/95 py-1.5 pr-4 pl-2 shadow-xl shadow-slate-900/15 backdrop-blur-xs transition-colors hover:border-brand-cobalt/55"
+          className="mascot-trigger mascot-drag-handle relative inline-flex items-center justify-center rounded-2xl bg-transparent p-1 focus-visible:outline-2 focus-visible:outline-brand-cobalt"
         >
-          <AgentClipAvatar size={54} mood={mood} gaze={gaze} tilt={tilt} animated decorative />
-          <span className="text-left">
-            <span className="flex items-center gap-1 text-xs font-bold text-brand-navy">
-              Agente guía
-              <GripHorizontal size={12} className="text-slate-400" aria-hidden="true" />
-            </span>
-            <span className="block text-[11px] text-slate-600">
-              {tourActive
-                ? `Paso ${tourIndex + 1} de ${availableSteps.length}`
-                : open
-                  ? "Arrastra o pulsa"
-                  : "Ver guía 3D"}
-            </span>
-          </span>
+          <AgentClipAvatar size={84} mood={mood} gaze={gaze} tilt={tilt} animated decorative />
         </button>
       </aside>
     </>

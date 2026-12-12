@@ -110,6 +110,7 @@ describe("Hospital and Coordination portals", () => {
 
     const toggleBtn = rootEl.querySelector<HTMLButtonElement>("button[aria-controls]");
     expect(toggleBtn).not.toBeNull();
+    expect(toggleBtn?.className).toContain("bg-transparent");
     expect(toggleBtn?.querySelector("svg")).not.toBeNull();
     expect(rootEl).not.toHaveTextContent(/alcance del agente automatizado/i);
 
