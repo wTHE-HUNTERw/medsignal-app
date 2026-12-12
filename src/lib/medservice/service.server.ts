@@ -10,6 +10,7 @@ import {
 } from './domain';
 import { Store } from './store.server';
 import { safetyFollowUp } from './gemini.server';
+import { mayNeedResearch, researchQuestion } from './research.server';
 
 export type Access = { actor?: Actor; caseToken?: string };
 type Command = { key?: string; name: string; body?: unknown };
@@ -164,6 +165,12 @@ export class Service {
     if (signals.length) { escalate(item, actor, signals); safetyReply(item); }
     const stored = await this.store.create(item);
     if (stored.item.status === 'INTAKE') this.enqueue(id, device.orgId);
+    if (stored.created && !body.deferAnalysis && report && !report.withheld && !signals.length && mayNeedResearch(report.content)) {
+      await this.drain();
+      const current = await this.store.get(id, device.orgId);
+      if (!hold(current)) await this.appendResearch(id, device.orgId, stored.item.revision, report.content);
+      return { created: true, caseToken: this.trackingToken(stored.item), ...this.portal(await this.store.get(id, device.orgId)) };
+    }
     return { created: stored.created, caseToken: this.trackingToken(stored.item), ...this.portal(stored.item) };
   }
 
@@ -180,7 +187,7 @@ export class Service {
       attachments: item.attachments.filter(attachment => attachment.state === 'READY' &&
           (includeInternalFiles || attachment.hospitalVisible !== false))
         .map(({ id, mimeType, size }) => ({ id, mimeType, size })),
-      messages: item.messages.map(({ id, at, author, content }) => ({ id, at, author, content })),
+      messages: item.messages.map(({ id, at, author, content, research }) => ({ id, at, author, content, ...(research ? { research } : {}) })),
     };
   }
 
@@ -240,10 +247,18 @@ export class Service {
       if (!signals.length && !hold(item) && !item.analysisPending && item.status !== 'DRAFT') {
         agentReply(item, 'Añadí tu mensaje al caso para que el equipo de servicio lo tenga en cuenta.');
       }
-      return { id: item.id, status: item.status, orgId: item.orgId, revision: item.revision, followUp: wasHeld && !newHazard };
+      return { id: item.id, status: item.status, orgId: item.orgId, revision: item.revision, followUp: wasHeld && !newHazard, research: !newHazard && !report.withheld && mayNeedResearch(report.content) };
     });
     if (result.status === 'INTAKE') this.enqueue(id, result.orgId);
-    if (result.followUp) {
+    let researched = false;
+    if (result.research) {
+      // Finish ordinary triage before adding explanatory research; no operational
+      // decision ever depends on a web result.
+      await this.drain();
+      const current = await this.store.get(id, result.orgId);
+      if (result.followUp || !hold(current)) researched = await this.appendResearch(id, result.orgId, result.revision, report.content);
+    }
+    if (result.followUp && !researched) {
       const snapshot = await this.store.get(id, result.orgId);
       const completed = () => snapshot.timeline.some(e => e.type === 'SAFETY_CONVERSATION' && e.data?.['revision'] === result.revision);
       if (snapshot.revision === result.revision && hold(snapshot) && !completed()) {
@@ -257,6 +272,22 @@ export class Service {
       }
     }
     return { id, status: result.status };
+  }
+
+  private async appendResearch(id: string, orgId: string, revision: number, question: string) {
+    const snapshot = await this.store.get(id, orgId);
+    const done = (item: ServiceCase) => item.timeline.some(e => e.type === 'WEB_RESEARCH' && e.data['revision'] === revision);
+    if (done(snapshot)) return true;
+    if (snapshot.revision !== revision || terminal(snapshot)) return false;
+    const attempts = snapshot.timeline.filter(e => e.type === 'WEB_RESEARCH').length;
+    const answer = await researchQuestion(question, fetch, attempts < 3);
+    if (!answer) return false;
+    await this.store.mutate(id, orgId, item => {
+      if (item.revision !== revision || terminal(item) || done(item)) return;
+      item.messages.push({ id: randomUUID(), at: now(), author: 'AGENT', content: answer.content, ...(answer.research ? { research: answer.research } : {}) });
+      event(item, 'WEB_RESEARCH', 'SYSTEM', { revision, outcome: answer.outcome }, true);
+    });
+    return true;
   }
 
   private onNewEvidence(item: ServiceCase, actor: Actor, signals: ReturnType<typeof safetySignals>) {

@@ -1130,6 +1130,26 @@
                           },
                           "content": {
                             "type": "string"
+                          },
+                          "research": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["sources", "searchSuggestions"],
+                            "properties": {
+                              "sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["title", "url"],
+                                  "properties": {
+                                    "title": { "type": "string" },
+                                    "url": { "type": "string" }
+                                  }
+                                }
+                              },
+                              "searchSuggestions": { "type": "string" }
+                            }
                           }
                         }
                       }
@@ -1504,6 +1524,26 @@
                           },
                           "content": {
                             "type": "string"
+                          },
+                          "research": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["sources", "searchSuggestions"],
+                            "properties": {
+                              "sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["title", "url"],
+                                  "properties": {
+                                    "title": { "type": "string" },
+                                    "url": { "type": "string" }
+                                  }
+                                }
+                              },
+                              "searchSuggestions": { "type": "string" }
+                            }
                           }
                         }
                       }
@@ -2236,6 +2276,26 @@
                           },
                           "content": {
                             "type": "string"
+                          },
+                          "research": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["sources", "searchSuggestions"],
+                            "properties": {
+                              "sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["title", "url"],
+                                  "properties": {
+                                    "title": { "type": "string" },
+                                    "url": { "type": "string" }
+                                  }
+                                }
+                              },
+                              "searchSuggestions": { "type": "string" }
+                            }
                           }
                         }
                       }
@@ -2610,6 +2670,26 @@
                           },
                           "content": {
                             "type": "string"
+                          },
+                          "research": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["sources", "searchSuggestions"],
+                            "properties": {
+                              "sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["title", "url"],
+                                  "properties": {
+                                    "title": { "type": "string" },
+                                    "url": { "type": "string" }
+                                  }
+                                }
+                              },
+                              "searchSuggestions": { "type": "string" }
+                            }
                           }
                         }
                       }
@@ -3125,6 +3205,26 @@
                           },
                           "content": {
                             "type": "string"
+                          },
+                          "research": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["sources", "searchSuggestions"],
+                            "properties": {
+                              "sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["title", "url"],
+                                  "properties": {
+                                    "title": { "type": "string" },
+                                    "url": { "type": "string" }
+                                  }
+                                }
+                              },
+                              "searchSuggestions": { "type": "string" }
+                            }
                           }
                         }
                       }
@@ -5816,6 +5916,26 @@
                           },
                           "content": {
                             "type": "string"
+                          },
+                          "research": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["sources", "searchSuggestions"],
+                            "properties": {
+                              "sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["title", "url"],
+                                  "properties": {
+                                    "title": { "type": "string" },
+                                    "url": { "type": "string" }
+                                  }
+                                }
+                              },
+                              "searchSuggestions": { "type": "string" }
+                            }
                           }
                         }
                       }
@@ -11192,6 +11312,26 @@
                           },
                           "content": {
                             "type": "string"
+                          },
+                          "research": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["sources", "searchSuggestions"],
+                            "properties": {
+                              "sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": ["title", "url"],
+                                  "properties": {
+                                    "title": { "type": "string" },
+                                    "url": { "type": "string" }
+                                  }
+                                }
+                              },
+                              "searchSuggestions": { "type": "string" }
+                            }
                           }
                         }
                       }

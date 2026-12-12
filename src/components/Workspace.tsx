@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from "react";
 import type { Approval, CaseDetail, Device, PortalCase, Priority, Status } from "@/lib/api";
 import type { Impact } from "@/lib/medservice/domain";
+import { ResearchSources } from "@/components/ResearchSources";
 
 export const statusNames: Record<Status, string> = {
   DRAFT: "Borrador",
@@ -415,6 +416,7 @@ export function MessageList({
             <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-slate-900">
               {message.content}
             </p>
+            <ResearchSources research={message.research} />
           </li>
         );
       })}

@@ -24,6 +24,10 @@ export const notification = object({
 });
 export const entry = object({
   id: uuid, at: dateTime, author: choice(['HOSPITAL', 'AGENT', 'COORDINATOR']), content: Type.String(),
+  research: Type.Optional(object({
+    sources: Type.Array(object({ title: Type.String(), url: Type.String() })),
+    searchSuggestions: Type.String(),
+  })),
 });
 export const file = object({ id: uuid, mimeType: Type.String(), size: Type.Integer() });
 export const portalFields = {

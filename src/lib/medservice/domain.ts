@@ -79,7 +79,8 @@ export type ServiceCase = {
   crmCaseId?: string; contract?: Contract | null; history?: string[];
   intake?: Intake; assessment?: Assessment; order?: WorkOrder; question?: string;
   questionsAsked: number; customerReceivedAt?: string;
-  messages: { id: string; at: string; author: 'HOSPITAL' | 'AGENT' | 'COORDINATOR'; content: string }[];
+  messages: { id: string; at: string; author: 'HOSPITAL' | 'AGENT' | 'COORDINATOR'; content: string;
+    research?: { sources: { title: string; url: string }[]; searchSuggestions: string } }[];
   attachments: Attachment[]; approvals: Approval[]; timeline: TimelineEvent[]; runs: AgentRun[];
   notifications: { id: string; at: string; audience: 'HOSPITAL' | 'TECHNICIAN'; message: string }[];
   commands: { scope: string; key: string; hash: string; response: unknown }[];
