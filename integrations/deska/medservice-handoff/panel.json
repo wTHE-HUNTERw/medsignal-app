@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "id": "medservice-handoff",
+  "name": "MedService · Pase de guardia",
+  "version": "0.1.0",
+  "description": "Importa la bitácora JSON de un expediente sintético de MedService Agent, muestra qué queda pendiente y expone resumir_expediente para preparar un pase de turno.",
+  "author": "MedSignal",
+  "icon": "icon.svg",
+  "category": "other",
+  "permissions": ["agent"],
+  "network": [],
+  "sdk": 8,
+  "contributes": {
+    "panel": {
+      "entry": "index.html",
+      "scope": "workspace",
+      "size": {
+        "width": 420,
+        "height": 600
+      }
+    }
+  },
+  "agent": {
+    "summary": "Consulta una instantánea mínima importada manualmente desde la bitácora JSON de MedService Agent para preparar un pase de turno. Solo lectura; nunca aprueba, programa ni modifica expedientes.",
+    "actions": [
+      {
+        "name": "resumir_expediente",
+        "description": "Devuelve el resumen mínimo del último expediente sintético importado en el panel (folio, estado, prioridad, tipos de aprobaciones pendientes, conteo de señales de seguridad, siguiente paso sugerido y fecha de importación).",
+        "kind": "read",
+        "input": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "disponible": { "type": "boolean" },
+            "folio": { "type": ["string", "null"] },
+            "estado": { "type": ["string", "null"] },
+            "prioridad": { "type": ["string", "null"] },
+            "aprobacionesPendientes": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "senalesSeguridad": { "type": "integer", "minimum": 0 },
+            "siguientePaso": { "type": "string" },
+            "importadoEn": { "type": ["string", "null"] }
+          },
+          "required": [
+            "disponible",
+            "folio",
+            "estado",
+            "prioridad",
+            "aprobacionesPendientes",
+            "senalesSeguridad",
+            "siguientePaso",
+            "importadoEn"
+          ]
+        }
+      }
+    ]
+  }
+}

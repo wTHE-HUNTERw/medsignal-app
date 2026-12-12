@@ -2,7 +2,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentActivity } from "@/components/AgentActivity";
-import { AgentMascotHelper } from "@/components/AgentMascot";
+import { AgentClipAvatar, AgentMascotHelper } from "@/components/AgentMascot";
 import { HomeShowcase } from "@/components/HomeShowcase";
 import { SiteHeader } from "@/components/SiteChrome";
 import type { CaseRow, Device } from "@/lib/api";
@@ -68,10 +68,27 @@ afterEach(() => {
   container = null;
   setViewport(1024, 768);
   window.sessionStorage.clear();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
 describe("Desktop and Mobile functional verification", () => {
+  it("keeps an accessible vector fallback when WebGL is unavailable", () => {
+    vi.stubGlobal("WebGL2RenderingContext", undefined);
+    const rootEl = mount(<AgentClipAvatar size={96} animated decorative={false} />);
+    const svg = rootEl.querySelector("svg");
+
+    expect(svg).toHaveAttribute("height", "96");
+    expect(svg).toHaveAttribute("viewBox", "0 0 96 120");
+    expect(svg).toHaveAttribute("shape-rendering", "geometricPrecision");
+    expect(rootEl.querySelectorAll("[data-depth-layer]")).toHaveLength(2);
+    expect(rootEl.querySelector(".mascot-3d-model")).toHaveClass("mascot-orbit-anim");
+    expect(svg).toHaveAttribute("role", "img");
+    expect(rootEl.querySelector(".mascot-3d-fallback")).not.toHaveClass("sr-only");
+    expect(rootEl.querySelector("canvas")).toBeNull();
+    expect(rootEl.querySelector("img")).toBeNull();
+  });
+
   it("operates mobile hamburger navigation cleanly and closes after selecting a route", () => {
     setViewport(375, 667);
     const onNavigate = vi.fn();
