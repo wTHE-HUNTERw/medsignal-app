@@ -1,6 +1,5 @@
 import {
   AlertCircle,
-  AlertTriangle,
   Bot,
   Building2,
   Check,
@@ -9,6 +8,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { AgentClipAvatar } from "./AgentMascot";
 import type { Approval, CaseDetail, Device, PortalCase, Priority, Status } from "@/lib/api";
 import type { Impact } from "@/lib/medservice/domain";
 import { ResearchSources } from "@/components/ResearchSources";
@@ -291,16 +291,16 @@ export function AssistantLimitationsNotice({
     return (
       <div
         role="note"
-        aria-label="Limitantes del asistente automático"
+        aria-label="Limitaciones del agente automatizado"
         className="flex items-start gap-3 rounded-xl border border-amber-300/90 bg-amber-50/90 p-3.5 text-sm text-amber-950"
       >
-        <Bot size={18} className="mt-0.5 shrink-0 text-amber-800" aria-hidden="true" />
+        <AgentClipAvatar size={36} decorative className="mt-0.5" />
         <div className="space-y-1 leading-relaxed">
-          <p className="font-semibold">Asistente automático con limitantes de razonamiento</p>
+          <p className="font-semibold">Agente automatizado con limitaciones de razonamiento</p>
           <p>
-            El chatbot inicial analiza únicamente el texto que escribes y aplica reglas fijas de
-            seguridad: no analiza fotografías, no realiza diagnóstico clínico ni físico y todas sus
-            sugerencias requieren validación de coordinación humana.
+            El agente automatizado analiza únicamente el texto escrito y aplica reglas fijas de
+            seguridad: no interpreta fotografías, no realiza diagnóstico clínico ni físico y toda
+            recomendación requiere validación humana.
           </p>
         </div>
       </div>
@@ -311,17 +311,19 @@ export function AssistantLimitationsNotice({
     return (
       <div
         role="note"
-        aria-label="Limitantes del chatbot de seguimiento"
+        aria-label="Limitaciones del agente de seguimiento"
         className="mb-4 flex items-start gap-3 rounded-xl border border-amber-300/90 bg-amber-50/90 p-3.5 text-sm text-amber-950"
       >
-        <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-800" aria-hidden="true" />
+        <AgentClipAvatar size={36} decorative className="mt-0.5" />
         <div className="space-y-1 leading-relaxed">
-          <p className="font-semibold">Aviso sobre el chatbot (limitantes de razonamiento)</p>
+          <p className="font-semibold">
+            Aviso sobre el agente automatizado (limitaciones de razonamiento)
+          </p>
           <p>
-            Los mensajes de <span className="font-semibold">Agente automático (chatbot)</span> se
-            generan con modelos y reglas de apoyo: puede pedir aclaraciones ante descripciones
-            breves o ambiguas, no interpreta imágenes y no sustituye la evaluación de ingeniería
-            biomédica. Ante riesgo inmediato, activa el protocolo del hospital y marca al{" "}
+            Los mensajes de <span className="font-semibold">Agente automatizado</span> se generan
+            con modelos y reglas de apoyo: puede pedir aclaraciones ante descripciones breves o
+            ambiguas, no interpreta imágenes y no sustituye la evaluación de ingeniería biomédica.
+            Ante riesgo inmediato, activa el protocolo del hospital y marca al{" "}
             <span className="font-semibold">911</span>.
           </p>
         </div>
@@ -331,20 +333,19 @@ export function AssistantLimitationsNotice({
 
   return (
     <section
-      aria-label="Alcance y limitantes del asistente automático"
+      aria-label="Alcance y limitaciones del agente automatizado"
       className="mb-6 rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-amber-950 sm:p-5"
     >
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-200/70 text-amber-900">
-          <Bot size={20} aria-hidden="true" />
-        </span>
+      <div className="flex items-start gap-3.5">
+        <AgentClipAvatar size={48} decorative className="mt-0.5" />
         <div className="space-y-1.5 text-sm leading-relaxed">
           <h2 className="font-display text-xl font-bold text-amber-950">
-            Alcance y limitantes del asistente automático (chatbot)
+            Alcance y limitaciones del agente automatizado
           </h2>
           <p>
-            El chatbot tiene <span className="font-semibold">limitaciones de razonamiento</span>:
-            ordena la descripción escrita y sugiere preguntas de triaje, pero{" "}
+            El agente automatizado tiene{" "}
+            <span className="font-semibold">limitaciones de razonamiento</span>: ordena la
+            descripción escrita y sugiere preguntas de triaje, pero{" "}
             <span className="font-semibold">no diagnostica equipos</span>,{" "}
             <span className="font-semibold">no analiza fotografías automáticamente</span> y{" "}
             <span className="font-semibold">
@@ -354,8 +355,8 @@ export function AssistantLimitationsNotice({
           </p>
           <p className="text-amber-900">
             Toda prioridad final, revisión de seguridad P1 y programación de visita pasa por
-            revisión humana de coordinación. En emergencias activas, no esperes al chat: aplica el
-            protocolo local y llama al <span className="font-semibold">911</span>.
+            revisión humana de coordinación. En emergencias activas, no esperes al seguimiento en
+            línea: aplica el protocolo local y llama al <span className="font-semibold">911</span>.
           </p>
         </div>
       </div>
@@ -371,7 +372,7 @@ const authorMeta = {
     badgeClass: "border-blue-200 bg-white text-blue-950",
   },
   AGENT: {
-    label: "Agente automático (chatbot)",
+    label: "Agente automatizado",
     Icon: Bot,
     cardClass: "border-slate-200 bg-slate-50",
     badgeClass: "border-slate-300 bg-white text-slate-800",

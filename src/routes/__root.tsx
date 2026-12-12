@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { AppProvider, useApp } from "../lib/app-context";
+import { AgentMascotHelper } from "../components/AgentMascot";
 import { SiteFooter, SiteHeader } from "../components/SiteChrome";
 
 import appCss from "../styles.css?url";
@@ -22,9 +23,7 @@ function NotFoundComponent() {
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Página no encontrada</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          La página que buscas no existe.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">La página que buscas no existe.</p>
         <div className="mt-6">
           <Link
             to="/"
@@ -87,7 +86,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "MedService Agent · Plataforma de Servicio Biomédico" },
       { name: "description", content: "Portal de reportes y órdenes de mantenimiento biomédico." },
       { property: "og:title", content: "MedService Agent" },
-      { property: "og:description", content: "Portal de reportes y órdenes de mantenimiento biomédico." },
+      {
+        property: "og:description",
+        content: "Portal de reportes y órdenes de mantenimiento biomédico.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -134,10 +136,14 @@ function RootComponent() {
 
 function Layout() {
   const { session, navigate } = useApp();
-  const path = useRouterState({ select: (state) => state.location.pathname }).replace(/\/+$/, "") || "/";
+  const path =
+    useRouterState({ select: (state) => state.location.pathname }).replace(/\/+$/, "") || "/";
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900">
-      <a className="sr-only focus:not-sr-only focus:absolute focus:z-60 focus:bg-white focus:p-3" href="#main">
+      <a
+        className="sr-only focus:not-sr-only focus:absolute focus:z-60 focus:bg-white focus:p-3"
+        href="#main"
+      >
         Saltar al contenido
       </a>
       <SiteHeader path={path} session={session} onNavigate={navigate} />
@@ -145,6 +151,7 @@ function Layout() {
         <Outlet />
       </main>
       <SiteFooter onNavigate={navigate} />
+      <AgentMascotHelper path={path} onNavigate={navigate} />
     </div>
   );
 }

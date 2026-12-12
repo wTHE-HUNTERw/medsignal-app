@@ -1,6 +1,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AgentMascotHelper } from "@/components/AgentMascot";
 import { AssistantLimitationsNotice, MessageList } from "@/components/Workspace";
 import { Identify } from "@/views/Hospital";
 import { SignIn } from "@/views/Operations";
@@ -29,18 +30,21 @@ afterEach(() => {
   container?.remove();
   root = null;
   container = null;
+  window.sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe("Hospital and Coordination portals", () => {
-  it("renders chatbot reasoning limitations, triage tips, and demo shortcuts in Identify", () => {
+  it("renders agent reasoning limitations, clip mascot, triage tips, and demo shortcuts in Identify", () => {
     const onNavigate = vi.fn();
     const rootEl = mount(<Identify demo={true} onNavigate={onNavigate} />);
 
     expect(rootEl).toHaveTextContent(/limitaciones de razonamiento/i);
     expect(rootEl).toHaveTextContent(/no analiza fotografías automáticamente/i);
     expect(rootEl).toHaveTextContent(/qué información agiliza el triaje/i);
+    expect(rootEl.textContent).not.toMatch(/chatbot/i);
+    expect(rootEl.querySelector("svg")).not.toBeNull();
 
     const qrBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
       /probar qr de demostración/i.test(el.textContent || ""),
@@ -52,7 +56,7 @@ describe("Hospital and Coordination portals", () => {
     expect(onNavigate).toHaveBeenCalledWith("/r/demo-ultrago-200-ug2-001847");
   });
 
-  it("renders chat limitations notice and clearly distinguishes Hospital, Chatbot, and Coordinator messages", () => {
+  it("renders agent limitations notice and clearly distinguishes Hospital, Agent, and Coordinator messages", () => {
     const rootEl = mount(
       <div>
         <AssistantLimitationsNotice variant="chat" />
@@ -82,10 +86,46 @@ describe("Hospital and Coordination portals", () => {
       </div>,
     );
 
-    expect(rootEl).toHaveTextContent(/limitantes de razonamiento/i);
+    expect(rootEl).toHaveTextContent(/limitaciones de razonamiento/i);
     expect(rootEl).toHaveTextContent(/hospital/i);
-    expect(rootEl).toHaveTextContent(/agente automático \(chatbot\)/i);
+    expect(rootEl).toHaveTextContent(/agente automatizado/i);
     expect(rootEl).toHaveTextContent(/coordinación \(humano\)/i);
+    expect(rootEl.textContent).not.toMatch(/chatbot/i);
+  });
+
+  it("opens, cycles tips, and dismisses the clip mascot helper", () => {
+    window.sessionStorage.setItem("medservice.mascot.dismissed", "1");
+    const onNavigate = vi.fn();
+    const rootEl = mount(<AgentMascotHelper path="/equipo" onNavigate={onNavigate} />);
+
+    const toggleBtn = rootEl.querySelector<HTMLButtonElement>("button[aria-controls]");
+    expect(toggleBtn).not.toBeNull();
+    expect(toggleBtn?.querySelector("svg")).not.toBeNull();
+    expect(rootEl).not.toHaveTextContent(/alcance del agente automatizado/i);
+
+    act(() => {
+      toggleBtn?.click();
+    });
+    expect(rootEl).toHaveTextContent(/alcance del agente automatizado/i);
+    expect(rootEl.textContent).not.toMatch(/chatbot/i);
+
+    const nextBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
+      /siguiente consejo/i.test(el.textContent || ""),
+    );
+    expect(nextBtn).toBeDefined();
+    act(() => {
+      nextBtn?.click();
+    });
+    expect(rootEl).toHaveTextContent(/4 datos que agilizan el triaje/i);
+
+    const closeBtn = rootEl.querySelector<HTMLButtonElement>(
+      "button[aria-label='Cerrar asistente guía']",
+    );
+    expect(closeBtn).not.toBeNull();
+    act(() => {
+      closeBtn?.click();
+    });
+    expect(rootEl).not.toHaveTextContent(/4 datos que agilizan el triaje/i);
   });
 
   it("renders demo role cards in SignIn and authenticates when a demo profile is clicked", async () => {

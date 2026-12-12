@@ -225,6 +225,12 @@
     .home-card:hover {
       transform: translateY(-2px);
     }
+    .mascot-trigger {
+      transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    }
+    .mascot-trigger:hover {
+      transform: translateY(-2px);
+    }
   }
 }
 

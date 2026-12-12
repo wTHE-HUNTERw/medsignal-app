@@ -829,7 +829,7 @@ export function Tracking({
 
               <Panel
                 title="Conversación"
-                subtitle="Historial entre el personal del hospital, el chatbot de triaje y coordinación."
+                subtitle="Historial entre el personal del hospital, el agente de triaje y coordinación."
                 badge={
                   <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy">
                     {data.messages.length}
