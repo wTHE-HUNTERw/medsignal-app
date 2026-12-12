@@ -213,6 +213,8 @@ export type ServiceCase = {
   question?: string;
   questionsAsked: number;
   customerReceivedAt?: string;
+  customerSatisfiedAt?: string;
+  remoteResolution?: { report: string; confirmedAt: string };
   messages: {
     id: string;
     at: string;
@@ -472,12 +474,12 @@ const transitions: Record<Status, Status[]> = {
   INTAKE: ["NEEDS_INFORMATION", "TRIAGED", "SAFETY_ESCALATED"],
   NEEDS_INFORMATION: ["INTAKE", "TRIAGED", "SAFETY_ESCALATED"],
   TRIAGED: ["NEEDS_REVIEW", "INTAKE", "SAFETY_ESCALATED"],
-  NEEDS_REVIEW: ["APPROVED", "INTAKE", "SAFETY_ESCALATED"],
+  NEEDS_REVIEW: ["APPROVED", "INTAKE", "RESOLUTION_REVIEW", "SAFETY_ESCALATED"],
   APPROVED: ["SCHEDULED", "NEEDS_REVIEW", "INTAKE", "SAFETY_ESCALATED"],
   SCHEDULED: ["IN_PROGRESS", "SAFETY_ESCALATED"],
   IN_PROGRESS: ["RESOLUTION_REVIEW", "SAFETY_ESCALATED"],
-  RESOLUTION_REVIEW: ["RESOLVED", "SAFETY_ESCALATED"],
-  RESOLVED: ["CLOSED", "SAFETY_ESCALATED"],
+  RESOLUTION_REVIEW: ["RESOLVED", "NEEDS_REVIEW", "SAFETY_ESCALATED"],
+  RESOLVED: ["CLOSED", "NEEDS_REVIEW", "SAFETY_ESCALATED"],
   CLOSED: [],
   SAFETY_ESCALATED: ["SAFETY_REVIEW"],
   SAFETY_REVIEW: [

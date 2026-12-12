@@ -45,6 +45,7 @@ import {
   type EquipmentInquiry,
 } from "./equipment-help.server";
 import { agentActivity } from "./activity";
+import { resolutionActions, unresolvedFeedback } from "../resolution-actions";
 
 export type Access = { actor?: Actor; caseToken?: string };
 type Command = { key?: string; name: string; body?: unknown };
@@ -524,6 +525,26 @@ export class Service {
                 item.messages.filter((m) => m.author === "HOSPITAL").map((m) => m.content),
               );
         const newHazard = signals.some((s) => !knownSignals.has(s.code));
+        if (signals.length || wasHeld) {
+          item.customerSatisfiedAt = undefined;
+          invalidateApprovals(item, ["CLOSE"]);
+        }
+        if (
+          !signals.length &&
+          !wasHeld &&
+          !report.withheld &&
+          this.resolutionFeedback(item, actor, content)
+        ) {
+          return {
+            id: item.id,
+            status: item.status,
+            orgId: item.orgId,
+            revision: item.revision,
+            followUp: false,
+            equipmentHelp: undefined,
+            research: false,
+          };
+        }
         const equipmentHelp =
           !signals.length && !report.withheld && !wasHeld
             ? equipmentInquiry(item.messages)
@@ -636,6 +657,111 @@ export class Service {
     }, 0);
   }
 
+  private resolutionFeedback(item: ServiceCase, actor: Actor, content: string) {
+    if (
+      unresolvedFeedback(content) &&
+      !Object.values(resolutionActions).some((action) => action === content) &&
+      item.timeline.some((entry) => entry.type === "EQUIPMENT_GUIDANCE")
+    ) {
+      content = resolutionActions.continue;
+    }
+    if (!Object.values(resolutionActions).some((action) => action === content)) {
+      // Additional evidence after a proposed resolution revokes prior consent.
+      if (item.customerSatisfiedAt) {
+        item.customerSatisfiedAt = undefined;
+        invalidateApprovals(item, ["CLOSE"]);
+      }
+      return false;
+    }
+    if (content === resolutionActions.satisfied) {
+      const completed = item.order?.status === "COMPLETED";
+      const guidance = item.timeline.findLast((entry) => entry.type === "EQUIPMENT_GUIDANCE");
+      ensure(
+        completed ||
+          (guidance &&
+            guidance.data["source"] !== "UNAVAILABLE" &&
+            (item.status === "NEEDS_REVIEW" ||
+              (item.status === "RESOLUTION_REVIEW" && item.remoteResolution)) &&
+            !item.intake?.missingFields.length &&
+            (!item.order || item.order.status === "DRAFT")),
+        409,
+        "RESOLUTION_NOT_READY",
+        "Primero necesitamos una orientación verificada o el reporte del técnico; no basta con que la respuesta haya quedado clara.",
+      );
+      item.customerSatisfiedAt = now();
+      if (!completed) {
+        item.remoteResolution = { report: this.maintenanceReport(item), confirmedAt: now() };
+        item.order = undefined;
+        invalidateApprovals(item, ["SCHEDULE", "CLOSE"]);
+        if (item.status !== "RESOLUTION_REVIEW") transition(item, "RESOLUTION_REVIEW", actor);
+      } else invalidateApprovals(item, ["CLOSE"]);
+      this.addApproval(item, "CLOSE", actor, this.closePayload(item));
+      event(item, "CUSTOMER_SATISFIED", actor, {}, true);
+      agentReply(
+        item,
+        "Registré que la falla quedó resuelta y tu conformidad. El reporte está listo para la validación de cierre por coordinación; esto no autoriza por sí solo el uso clínico del equipo.",
+      );
+      return true;
+    }
+    item.customerSatisfiedAt = undefined;
+    item.remoteResolution = undefined;
+    invalidateApprovals(item, ["CLOSE"]);
+    event(item, "REMOTE_SOLUTION_UNSUCCESSFUL", actor, {}, true);
+    if (["RESOLUTION_REVIEW", "RESOLVED"].includes(item.status)) {
+      transition(item, "NEEDS_REVIEW", actor);
+      if (item.order) item.order.status = "DRAFT";
+    }
+    if (content === resolutionActions.continue && this.webAttempts(item) < 3) {
+      // Reuse the latest symptom and the existing grounded-research pipeline.
+      const inquiry = equipmentInquiry(item.messages);
+      if (inquiry) {
+        // The caller appends verified research outside the transaction.
+        return false;
+      }
+    }
+    if (item.order && ["SCHEDULED", "IN_PROGRESS"].includes(item.order.status)) {
+      this.notify(
+        item,
+        "TECHNICIAN",
+        `El hospital reporta que la falla persiste en ${item.ref}. Revisar la actualización del caso antes de la visita.`,
+        actor,
+      );
+      agentReply(
+        item,
+        "El caso sigue abierto. Registré que la solución remota no funcionó y conservé la visita de mantenimiento ya programada; el equipo encontrará la actualización en el reporte.",
+      );
+      return true;
+    }
+    // Re-run intake and nearest-slot selection; it creates a real approval for
+    // coordination, never an invented external contact or an unapproved booking.
+    const report = this.maintenanceReport(item);
+    this.onNewEvidence(item, actor, []);
+    event(item, "MAINTENANCE_REQUESTED", actor, { report }, true);
+    agentReply(
+      item,
+      "Solicité la revisión de mantenimiento en el sistema. Prepararé el reporte y buscaré la ventana disponible más próxima. La cita requiere aprobación de coordinación; todavía no está confirmada.",
+    );
+    return true;
+  }
+
+  private maintenanceReport(item: ServiceCase) {
+    return [
+      `Caso: ${item.ref}`,
+      `Equipo: ${this.device(item).model} · Serie: ${this.device(item).serialNumber}`,
+      `Prioridad: ${item.priority ?? "por determinar"}`,
+      `Resumen: ${item.assessment?.summary ?? "Pendiente de completar"}`,
+      ...(item.order?.resolution ? [`Reporte técnico: ${item.order.resolution.report}`] : []),
+      "Reportes, orientación y resultado:",
+      ...item.messages.flatMap((message) => [
+        `${message.author}: ${message.content}`,
+        ...(message.research?.sources.map((source) => `Fuente: ${source.title} ${source.url}`) ??
+          []),
+      ]),
+    ]
+      .join("\n")
+      .slice(0, 24000);
+  }
+
   private async appendEquipmentHelp(
     id: string,
     orgId: string,
@@ -700,7 +826,9 @@ export class Service {
         id: randomUUID(),
         at: now(),
         author: "AGENT",
-        content,
+        content:
+          content +
+          "\n\n¿La falla quedó resuelta y estás satisfecho, necesitas otra alternativa o prefieres solicitar mantenimiento? Que una explicación sea clara no significa que el equipo esté reparado. El caso seguirá abierto hasta validar el resultado.",
         ...(research ? { research } : {}),
       });
       event(
@@ -720,6 +848,19 @@ export class Service {
         },
         true,
       );
+      if ((!guidance || compareSources) && !research) {
+        event(
+          item,
+          "MAINTENANCE_REQUESTED",
+          "SYSTEM",
+          { report: this.maintenanceReport(item) },
+          true,
+        );
+        agentReply(
+          item,
+          "No encontré una solución remota verificada. El reporte queda disponible para coordinación y mantenimiento. Conservé la propuesta de visita si existe; requiere aprobación antes de confirmar la cita. No realicen reparaciones no autorizadas.",
+        );
+      }
     });
   }
 
@@ -1008,7 +1149,7 @@ export class Service {
           agentReply(
             current,
             confirmation +
-              "Preparé y guardé un borrador de orden con un técnico compatible y una ventana propuesta. Solicité aprobación a coordinación; todavía no hay una visita confirmada.",
+              `Preparé el reporte y un borrador con un técnico compatible. La ventana más próxima encontrada comienza el ${new Date(order.scheduledStart).toLocaleString("es-MX", { timeZone: this.device(current).timezone })}. Solicité aprobación a coordinación; todavía no hay una visita confirmada. El caso sigue abierto.`,
           );
         } else {
           agentReply(
@@ -1036,7 +1177,7 @@ export class Service {
     slotFree: (order: WorkOrder) => Promise<boolean>,
   ) {
     const hour = 3_600_000;
-    const earliest = Date.now() + hour;
+    const earliest = Date.now() + 5 * 60_000;
     const slots = technicians
       .flatMap((technician) =>
         technician.availability.flatMap((window) => {
@@ -1200,7 +1341,10 @@ export class Service {
       certification: device.certification,
       partNumbers: item.assessment?.possiblePartNumbers ?? [],
       tools: [],
-      instructions: item.assessment?.proposedAction ?? "Revisar el equipo y registrar hallazgos.",
+      instructions:
+        (item.assessment?.proposedAction ?? "Revisar el equipo y registrar hallazgos.") +
+        "\n\n" +
+        this.maintenanceReport(item),
       technicianId,
       scheduledStart: start,
       scheduledEnd: end,
@@ -1502,6 +1646,11 @@ export class Service {
           };
           order.status = "COMPLETED";
           transition(item, "RESOLUTION_REVIEW", caller);
+          item.customerSatisfiedAt = undefined;
+          agentReply(
+            item,
+            "El técnico registró los hallazgos y las acciones realizadas. ¿La falla quedó resuelta y estás satisfecho con el resultado? Si continúa, solicita otra solución o mantenimiento. No cerraremos el caso sin tu conformidad y la validación correspondiente.",
+          );
           this.addApproval(item, "CLOSE", caller, this.closePayload(item));
         }
         return { caseId: id, status: item.status, order };
@@ -1513,12 +1662,20 @@ export class Service {
     return {
       caseId: item.id,
       resolution: item.order?.resolution ?? null,
+      remoteResolution: item.remoteResolution ?? null,
+      customerSatisfiedAt: item.customerSatisfiedAt ?? null,
       safetyEscalated: item.safetyEscalated,
     };
   }
 
   close(id: string, access: Access, key?: string) {
     return this.command(id, access, operations, { name: "close", key }, (item, actor) => {
+      ensure(
+        item.customerSatisfiedAt,
+        409,
+        "CUSTOMER_CONFIRMATION_REQUIRED",
+        "El hospital debe confirmar que la falla quedó resuelta y que está satisfecho antes de cerrar.",
+      );
       ensure(
         ["RESOLUTION_REVIEW", "RESOLVED"].includes(item.status),
         409,

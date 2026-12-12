@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { resolutionActions } from "@/lib/resolution-actions";
 import {
   ArrowRight,
   CalendarClock,
@@ -985,6 +986,48 @@ export function Tracking({
                       <Feedback message={`Pregunta pendiente: ${data.question}`} tone="neutral" />
                     </div>
                   )}
+
+                {canSendReply && (
+                  <div className="mb-4 rounded-xl border border-slate-200 p-4">
+                    <p className="text-sm font-semibold">¿Se resolvió la falla?</p>
+                    <p className="mt-1 text-sm text-slate-600">
+                      El caso no se cierra por haber leído la respuesta. Confirma el resultado o
+                      solicita más ayuda.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {(
+                        [
+                          ["satisfied", "Sí, quedó resuelta y estoy satisfecho"],
+                          ["continue", "No, buscar otra solución"],
+                          ["maintenance", "Solicitar mantenimiento"],
+                        ] as const
+                      ).map(([action, label]) => (
+                        <button
+                          key={action}
+                          type="button"
+                          className="action-secondary"
+                          disabled={
+                            busy ||
+                            ["SAFETY_ESCALATED", "SAFETY_REVIEW", "DRAFT"].includes(data.status)
+                          }
+                          onClick={() =>
+                            void perform(
+                              () =>
+                                write(
+                                  `${path}/messages`,
+                                  { content: resolutionActions[action] },
+                                  access,
+                                ),
+                              "Resultado registrado.",
+                            )
+                          }
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {canSendReply && (
                   <form

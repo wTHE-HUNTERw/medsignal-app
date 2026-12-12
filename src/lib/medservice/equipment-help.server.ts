@@ -6,6 +6,7 @@ import {
   type EquipmentIssue,
   type ServiceCase,
 } from "./domain";
+import { resolutionActions, unresolvedFeedback } from "../resolution-actions";
 
 export type EquipmentInquiry = {
   issue: EquipmentIssue;
@@ -41,15 +42,19 @@ export function equipmentInquiry(messages: ServiceCase["messages"]): EquipmentIn
   const text = normalize(latest.content);
   if (/\b(?:dosis|diagnostico clinico|tratamiento del paciente)\b/.test(text)) return;
   const compareSources =
+    latest.content === resolutionActions.continue ||
+    unresolvedFeedback(latest.content) ||
     /\b(?:busca\w*|investiga\w*|que opciones|mas (?:opciones|fuentes|causas)|otras (?:opciones|causas)|que (?:mas )?(?:podria|puede) ser|por que (?:falla|ocurre)|en la web|en internet|fuentes oficiales)\b/.test(
       text,
     );
   const followUpOnly =
-    !symptom.test(text) &&
-    /^\s*(?:¿|por favor\s+)*(?:que (?:mas |otras )?(?:podria|puede|opciones)|busca\w*|investiga\w*|consulta\w*|muestra\w*|donde (?:encuentro|esta))\b/.test(
-      text,
-    ) &&
-    !/\b(?:respaldo|backup|en uso|fuera de servicio|adjunto|adjunte|impacto)\b/.test(text);
+    latest.content === resolutionActions.continue ||
+    unresolvedFeedback(latest.content) ||
+    (!symptom.test(text) &&
+      /^\s*(?:¿|por favor\s+)*(?:que (?:mas |otras )?(?:podria|puede|opciones)|busca\w*|investiga\w*|consulta\w*|muestra\w*|donde (?:encuentro|esta))\b/.test(
+        text,
+      ) &&
+      !/\b(?:respaldo|backup|en uso|fuera de servicio|adjunto|adjunte|impacto)\b/.test(text));
   const current = identifyEquipmentIssue(latest.content);
   if (current && current !== "MANUAL") return { issue: current, compareSources, followUpOnly };
   if (compareSources || current === "MANUAL") {
