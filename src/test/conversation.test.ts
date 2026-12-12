@@ -194,7 +194,6 @@ describe("Conversación de servicio", () => {
     expect(item.intake?.backupAvailable).toBe(false);
     expect(item.order).toBeDefined();
   });
-
   it("incluye la skill operativa en la solicitud al proveedor existente", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test");
     const fetcher = vi.fn(async () =>
