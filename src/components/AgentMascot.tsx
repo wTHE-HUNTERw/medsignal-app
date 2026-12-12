@@ -16,6 +16,7 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
+import type { ClipPose } from "./clipScene";
 
 const DISMISS_STORAGE_KEY = "medservice.mascot.dismissed";
 
@@ -382,7 +383,63 @@ function liveGuidanceForAgentStatus(
   }
 }
 
+type ClipAvatarProps = {
+  size?: number;
+  mood?: MascotMood;
+  gaze?: ClipPose["gaze"];
+  tilt?: ClipPose["tilt"];
+  animated?: boolean;
+  decorative?: boolean;
+  className?: string;
+};
+
 export function AgentClipAvatar({
+  size = 84,
+  mood = "idle",
+  gaze = { x: 0, y: 0 },
+  tilt = { rx: 0, ry: 0 },
+  animated = false,
+  decorative = true,
+  className = "",
+}: ClipAvatarProps) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const pose = useRef<ClipPose>({ mood, gaze, tilt, animated });
+  const scene = useRef<{ update: () => void; dispose: () => void } | undefined>(undefined);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    pose.current = { mood, gaze, tilt, animated };
+    scene.current?.update();
+  }, [mood, gaze, tilt, animated]);
+
+  useEffect(() => {
+    // Keep the initial illustration while the geometry loads or when WebGL is unavailable.
+    if (typeof WebGL2RenderingContext === "undefined") return;
+    let active = true;
+    void import("./clipScene").then(({ mountClipScene }) => {
+      if (active && canvas.current) scene.current = mountClipScene(canvas.current, () => pose.current, setReady);
+    }).catch(() => { if (active) setReady(false); });
+    return () => {
+      active = false;
+      scene.current?.dispose();
+      scene.current = undefined;
+    };
+  }, []);
+
+  return (
+    <div className={`relative inline-flex shrink-0 ${className}`} role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : "Mascota clip guía de MedService"}
+      aria-hidden={decorative ? true : undefined}>
+      <div aria-hidden="true" className={ready ? "invisible" : undefined}>
+        <ClipIllustration size={size} mood={mood} gaze={gaze} />
+      </div>
+      <canvas ref={canvas} aria-hidden="true" data-renderer={ready ? "webgl" : undefined}
+        className="pointer-events-none absolute inset-0 size-full" />
+    </div>
+  );
+}
+
+function ClipIllustration({
   size = 84,
   mood = "idle",
   gaze = { x: 0, y: 0 },
