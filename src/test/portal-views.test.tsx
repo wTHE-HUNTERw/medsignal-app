@@ -93,10 +93,20 @@ describe("Hospital and Coordination portals", () => {
     expect(rootEl.textContent).not.toMatch(/chatbot/i);
   });
 
-  it("opens, cycles tips, and dismisses the clip mascot helper", () => {
+  it("opens, runs step-by-step guided tour with spotlight, advances steps, and dismisses cleanly", () => {
     window.sessionStorage.setItem("medservice.mascot.dismissed", "1");
     const onNavigate = vi.fn();
-    const rootEl = mount(<AgentMascotHelper path="/equipo" onNavigate={onNavigate} />);
+    const rootEl = mount(
+      <div>
+        <div data-guide="identify-method">
+          <select aria-label="Método" />
+        </div>
+        <div data-guide="identify-input">
+          <input aria-label="Serie" />
+        </div>
+        <AgentMascotHelper path="/equipo" onNavigate={onNavigate} />
+      </div>,
+    );
 
     const toggleBtn = rootEl.querySelector<HTMLButtonElement>("button[aria-controls]");
     expect(toggleBtn).not.toBeNull();
@@ -109,14 +119,34 @@ describe("Hospital and Coordination portals", () => {
     expect(rootEl).toHaveTextContent(/alcance del agente automatizado/i);
     expect(rootEl.textContent).not.toMatch(/chatbot/i);
 
-    const nextBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
+    const nextTipBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
       /siguiente consejo/i.test(el.textContent || ""),
     );
-    expect(nextBtn).toBeDefined();
+    expect(nextTipBtn).toBeDefined();
     act(() => {
-      nextBtn?.click();
+      nextTipBtn?.click();
     });
     expect(rootEl).toHaveTextContent(/4 datos que agilizan el triaje/i);
+
+    const tourBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
+      /guiarme paso a paso/i.test(el.textContent || ""),
+    );
+    expect(tourBtn).toBeDefined();
+    act(() => {
+      tourBtn?.click();
+    });
+
+    expect(rootEl).toHaveTextContent(/paso 1 de 2/i);
+    expect(rootEl.querySelector(".guide-spotlight")).not.toBeNull();
+
+    const nextStepBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
+      /^siguiente$/i.test((el.textContent || "").trim()),
+    );
+    expect(nextStepBtn).toBeDefined();
+    act(() => {
+      nextStepBtn?.click();
+    });
+    expect(rootEl).toHaveTextContent(/paso 2 de 2/i);
 
     const closeBtn = rootEl.querySelector<HTMLButtonElement>(
       "button[aria-label='Cerrar asistente guía']",
@@ -125,7 +155,8 @@ describe("Hospital and Coordination portals", () => {
     act(() => {
       closeBtn?.click();
     });
-    expect(rootEl).not.toHaveTextContent(/4 datos que agilizan el triaje/i);
+    expect(rootEl.querySelector(".guide-spotlight")).toBeNull();
+    expect(rootEl).not.toHaveTextContent(/paso 2 de 2/i);
   });
 
   it("renders demo role cards in SignIn and authenticates when a demo profile is clicked", async () => {

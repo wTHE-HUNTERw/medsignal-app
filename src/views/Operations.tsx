@@ -140,7 +140,11 @@ export function SignIn({
       intro="Ingresa el token de la cuenta autorizada por tu organización o selecciona un perfil de demostración."
     >
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-        <Panel title="Iniciar sesión" subtitle="Autenticación por token de rol operativo.">
+        <Panel
+          dataGuide={demo ? undefined : "panel-signin"}
+          title="Iniciar sesión"
+          subtitle="Autenticación por token de rol operativo."
+        >
           <form
             className="space-y-4"
             onSubmit={(event) => {
@@ -171,6 +175,7 @@ export function SignIn({
 
         {demo && (
           <Panel
+            dataGuide="panel-signin"
             title="Perfiles de demostración"
             subtitle="Acceso directo con datos sintéticos según las responsabilidades de cada rol."
           >
@@ -555,7 +560,10 @@ export function Operations({
         }
       >
         {!approvals && (
-          <div className="mb-5 grid items-end gap-3 rounded-xl border border-slate-200 bg-surface-studio/60 p-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,0.7fr)]">
+          <div
+            data-guide="panel-filters"
+            className="mb-5 grid items-end gap-3 rounded-xl border border-slate-200 bg-surface-studio/60 p-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,0.7fr)]"
+          >
             <div className="space-y-1.5">
               <label htmlFor={searchInputId} className="field-label text-sm">
                 Buscar en resultados
@@ -859,6 +867,7 @@ export function CaseWorkspace({
 
               {data.intake && (
                 <Panel
+                  dataGuide="case-intake"
                   title="Triaje e información recopilada"
                   subtitle="Hechos estructurados extraídos del reporte escrito del hospital."
                 >
@@ -956,6 +965,7 @@ export function CaseWorkspace({
               )}
 
               <Panel
+                dataGuide="case-analysis"
                 title="Reporte y análisis"
                 subtitle="Evaluación automatizada, hipótesis técnicas y conversación completa."
               >

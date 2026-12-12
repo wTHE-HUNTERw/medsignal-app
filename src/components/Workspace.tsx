@@ -137,6 +137,7 @@ export function Panel({
   subtitle,
   badge,
   actions,
+  dataGuide,
   className = "",
   children,
 }: {
@@ -144,12 +145,14 @@ export function Panel({
   subtitle?: string;
   badge?: ReactNode;
   actions?: ReactNode;
+  dataGuide?: string;
   className?: string;
   children: ReactNode;
 }) {
   const hasHeaderMeta = Boolean(subtitle || badge || actions);
   return (
     <section
+      data-guide={dataGuide}
       className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 ${className}`}
     >
       {hasHeaderMeta ? (
@@ -294,7 +297,7 @@ export function AssistantLimitationsNotice({
         aria-label="Limitaciones del agente automatizado"
         className="flex items-start gap-3 rounded-xl border border-amber-300/90 bg-amber-50/90 p-3.5 text-sm text-amber-950"
       >
-        <AgentClipAvatar size={36} decorative className="mt-0.5" />
+        <AgentClipAvatar size={40} mood="alert" animated decorative className="mt-0.5" />
         <div className="space-y-1 leading-relaxed">
           <p className="font-semibold">Agente automatizado con limitaciones de razonamiento</p>
           <p>
@@ -314,7 +317,7 @@ export function AssistantLimitationsNotice({
         aria-label="Limitaciones del agente de seguimiento"
         className="mb-4 flex items-start gap-3 rounded-xl border border-amber-300/90 bg-amber-50/90 p-3.5 text-sm text-amber-950"
       >
-        <AgentClipAvatar size={36} decorative className="mt-0.5" />
+        <AgentClipAvatar size={40} mood="alert" animated decorative className="mt-0.5" />
         <div className="space-y-1 leading-relaxed">
           <p className="font-semibold">
             Aviso sobre el agente automatizado (limitaciones de razonamiento)
@@ -337,7 +340,7 @@ export function AssistantLimitationsNotice({
       className="mb-6 rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-amber-950 sm:p-5"
     >
       <div className="flex items-start gap-3.5">
-        <AgentClipAvatar size={48} decorative className="mt-0.5" />
+        <AgentClipAvatar size={52} mood="alert" animated decorative className="mt-0.5" />
         <div className="space-y-1.5 text-sm leading-relaxed">
           <h2 className="font-display text-xl font-bold text-amber-950">
             Alcance y limitaciones del agente automatizado
