@@ -184,10 +184,48 @@
   .action-secondary { @apply border border-slate-300 bg-white text-brand-navy hover:bg-slate-100; }
   .action-danger { @apply border border-red-300 bg-white text-red-800 hover:bg-red-50; }
   .field {
-    @apply block w-full min-w-0 rounded-lg border border-slate-400 bg-white px-3 py-2.5 text-base leading-normal text-brand-navy placeholder:text-slate-500;
+    @apply block w-full min-w-0 rounded-lg border border-slate-400 bg-white px-3 py-2.5 text-base leading-normal text-brand-navy placeholder:text-slate-500 transition-colors;
+  }
+  .field:is(:user-invalid, [aria-invalid='true']) {
+    @apply border-red-600 bg-red-50/60;
+  }
+  .field:not(:placeholder-shown):user-valid {
+    @apply border-emerald-700;
+  }
+  .field-hint {
+    @apply block text-sm font-normal text-slate-600;
+  }
+  .field-error {
+    @apply hidden items-center gap-1.5 text-sm font-medium text-red-700;
+  }
+  .field:is(:user-invalid, [aria-invalid='true']) + .field-error,
+  .field-error[data-visible='true'] {
+    @apply flex;
   }
   .field-label { @apply block space-y-1.5 text-base font-semibold text-brand-navy; }
   .text-link { @apply font-semibold text-brand-cobalt underline decoration-transparent underline-offset-4 hover:decoration-current; }
+  .home-hero-grid {
+    background-image:
+      radial-gradient(circle at 80% 20%, rgb(59 130 246 / 0.16), transparent 52%),
+      linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+    background-size: auto, 44px 44px, 44px 44px;
+  }
+  .home-card {
+    container-type: inline-size;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+  }
+  .home-card:hover {
+    @apply border-slate-300 shadow-md shadow-slate-900/5;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .home-card {
+      transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    }
+    .home-card:hover {
+      transform: translateY(-2px);
+    }
+  }
 }
 
 @layer base {
@@ -202,6 +240,11 @@
 
   :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
     outline: 2px solid #003b8e;
+    outline-offset: 2px;
+  }
+
+  .focus-ring-light:focus-visible {
+    outline: 2px solid #ffffff;
     outline-offset: 2px;
   }
 

@@ -1,273 +1,984 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, Camera, ClipboardList, QrCode } from 'lucide-react';
+import { useId, useRef, useState, type FormEvent } from "react";
 import {
-  casePath, downloadPhoto, encode, lookupPath, uploadPhoto, validatePhoto, write,
-  type CreatedCase, type Credentials, type Device, type PortalCase,
-} from '@/lib/api';
-import { trackCase, trackedCases, type Session } from '@/lib/session';
-import { messageOf, useResource } from '@/lib/useResource';
-import { dateLabel, DeviceFacts, Feedback, Loading, Panel, priorityName, StatusChip, terminal, Workspace } from '@/components/Workspace';
-import { SafetyNotice } from '@/components/SafetyNotice';
-import { ResearchSources } from '@/components/ResearchSources';
+  ArrowRight,
+  CalendarClock,
+  Camera,
+  CheckCircle2,
+  ClipboardList,
+  Download,
+  QrCode,
+  ShieldAlert,
+} from "lucide-react";
+import {
+  casePath,
+  downloadPhoto,
+  encode,
+  lookupPath,
+  uploadPhoto,
+  validatePhoto,
+  write,
+  type CreatedCase,
+  type Credentials,
+  type Device,
+  type PortalCase,
+  type Status,
+} from "@/lib/api";
+import { trackCase, trackedCases, type Session } from "@/lib/session";
+import { messageOf, useResource } from "@/lib/useResource";
+import {
+  activeSafety,
+  AssistantLimitationsNotice,
+  dateLabel,
+  DeviceFacts,
+  Feedback,
+  formatBytes,
+  Loading,
+  MessageList,
+  Panel,
+  PriorityChip,
+  StatusChip,
+  terminal,
+  Workspace,
+} from "@/components/Workspace";
+import { SafetyNotice } from "@/components/SafetyNotice";
 
-const demoQr = '/r/demo-ultrago-200-ug2-001847';
+const demoQr = "/r/demo-ultrago-200-ug2-001847";
+const demoSerial = "UG2-001847";
 type Navigation = { onNavigate: (path: string) => void };
+
+const triageTips = [
+  {
+    title: "Síntoma concreto",
+    detail:
+      "Describe qué falla observas (sin imagen, alarma, código de error o caída de batería) y desde cuándo ocurre.",
+  },
+  {
+    title: "Impacto operativo",
+    detail:
+      "Indica si el equipo quedó inoperable, funciona de forma intermitente o está afectando atención clínica.",
+  },
+  {
+    title: "Equipo de respaldo",
+    detail:
+      "Aclara si el área cuenta con otro equipo disponible mientras se programa la visita de ingeniería biomédica.",
+  },
+  {
+    title: "Señales de riesgo P1",
+    detail:
+      "Si hay humo, chispas, olor a quemado o calor inusual, indícalo de inmediato y activa el protocolo local.",
+  },
+];
+
+const progressStages = [
+  { label: "Reporte recibido", short: "1. Registro" },
+  { label: "Triaje y análisis", short: "2. Análisis" },
+  { label: "Visita programada", short: "3. Visita" },
+  { label: "Cierre y recepción", short: "4. Cierre" },
+];
+
+function caseStageIndex(status: Status): number {
+  switch (status) {
+    case "DRAFT":
+    case "INTAKE":
+    case "NEEDS_INFORMATION":
+      return 0;
+    case "TRIAGED":
+    case "NEEDS_REVIEW":
+    case "APPROVED":
+    case "SAFETY_ESCALATED":
+    case "SAFETY_REVIEW":
+      return 1;
+    case "SCHEDULED":
+    case "IN_PROGRESS":
+      return 2;
+    case "RESOLUTION_REVIEW":
+    case "RESOLVED":
+    case "CLOSED":
+      return 3;
+    default:
+      return 0;
+  }
+}
 
 export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
   const tracked = trackedCases();
+  const [kind, setKind] = useState<"serial" | "qr">("serial");
+  const methodId = useId();
+  const identifierId = useId();
+  const hintId = useId();
+  const caseIdInput = useId();
+
   function identify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const kind = data.get('kind');
-    const raw = String(data.get('identifier')).trim();
+    const raw = String(data.get("identifier")).trim();
     if (!raw) return;
     let identifier = raw;
-    if (kind === 'qr') {
+    if (kind === "qr") {
       try {
         const url = new URL(raw, location.origin);
-        if (url.pathname.startsWith('/r/')) identifier = decodeURIComponent(url.pathname.slice(3));
-      } catch { /* The API validates the token. */ }
+        if (url.pathname.startsWith("/r/")) identifier = decodeURIComponent(url.pathname.slice(3));
+      } catch {
+        /* The API validates the token. */
+      }
     }
-    onNavigate(`/${kind === 'qr' ? 'r' : 'serie'}/${encode(identifier)}`);
+    onNavigate(`/${kind === "qr" ? "r" : "serie"}/${encode(identifier)}`);
   }
-  return <Workspace title="Identificar equipo" intro="Ingresa la serie del equipo o pega el enlace de su QR para abrir un reporte.">
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)]">
-      <Panel title="Buscar equipo">
-        <form className="space-y-4" onSubmit={identify}>
-          <label className="field-label">Método de búsqueda
-            <select className="field" name="kind"><option value="serial">Número de serie</option><option value="qr">Código o enlace QR</option></select>
-          </label>
-          <label className="field-label">Serie o QR
-            <input className="field" name="identifier" required maxLength={512} autoComplete="off" />
-          </label>
-          <div className="flex flex-wrap gap-3">
-            <button className="action" type="submit">Buscar equipo <ArrowRight size={17} aria-hidden /></button>
-            {demo && <button className="action-secondary" onClick={() => onNavigate(demoQr)} type="button">
-              <QrCode size={17} aria-hidden /> Probar QR de demostración
-            </button>}
-          </div>
-        </form>
-      </Panel>
-      <Panel title="Mis reportes">
-        {tracked.length ? <ul className="divide-y divide-slate-200">{tracked.map(item => <li key={item.id} className="py-3">
-          <button className="text-link font-mono" onClick={() => onNavigate(`/casos/${item.id}`)}>{item.ref}</button>
-        </li>)}</ul> : <p className="text-slate-600">Los reportes que crees en esta pestaña aparecen aquí.</p>}
-        <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={event => {
-          event.preventDefault();
-          const value = String(new FormData(event.currentTarget).get('id')).trim();
-          if (value) onNavigate(`/casos/${encode(value)}`);
-        }}>
-          <label className="field-label min-w-0 flex-1">ID del caso
-            <input name="id" className="field" required maxLength={36} autoComplete="off" />
-          </label>
-          <button className="action-secondary" type="submit">Consultar</button>
-        </form>
-      </Panel>
-    </div>
-  </Workspace>;
+
+  return (
+    <Workspace
+      eyebrow="Portal del hospital"
+      title="Identificar equipo"
+      intro="Ingresa la serie del equipo o pega el enlace de su QR para abrir un reporte y consultar su avance."
+    >
+      <AssistantLimitationsNotice variant="portal" />
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.68fr)]">
+        <div className="space-y-6">
+          <Panel
+            title="Buscar equipo"
+            subtitle="Localiza el activo biomédico por número de serie o etiqueta QR para iniciar un reporte."
+          >
+            <form className="space-y-4" onSubmit={identify}>
+              <div className="space-y-1.5">
+                <label htmlFor={methodId} className="field-label">
+                  Método de búsqueda
+                </label>
+                <select
+                  id={methodId}
+                  className="field"
+                  name="kind"
+                  value={kind}
+                  onChange={(event) => setKind(event.target.value === "qr" ? "qr" : "serial")}
+                >
+                  <option value="serial">Número de serie</option>
+                  <option value="qr">Código o enlace QR</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor={identifierId} className="field-label">
+                  {kind === "qr" ? "Código o enlace QR" : "Número de serie"}
+                </label>
+                <span id={hintId} className="field-hint">
+                  {kind === "qr"
+                    ? "Pega el token del código QR o la ruta /r/... impresa en el equipo."
+                    : demo
+                      ? `Ejemplo disponible en demo: ${demoSerial}`
+                      : "Ingresa exactamente el número de serie grabado en la placa del equipo."}
+                </span>
+                <input
+                  id={identifierId}
+                  className="field"
+                  name="identifier"
+                  aria-describedby={hintId}
+                  placeholder={kind === "qr" ? demoQr : demo ? demoSerial : "Ej. UG2-001847"}
+                  required
+                  maxLength={512}
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <button className="action" type="submit">
+                  Buscar equipo <ArrowRight size={17} aria-hidden="true" />
+                </button>
+                {demo && (
+                  <>
+                    <button
+                      className="action-secondary"
+                      onClick={() => onNavigate(`/serie/${demoSerial}`)}
+                      type="button"
+                    >
+                      Serie {demoSerial}
+                    </button>
+                    <button
+                      className="action-secondary"
+                      onClick={() => onNavigate(demoQr)}
+                      type="button"
+                    >
+                      <QrCode size={17} aria-hidden="true" /> Probar QR de demostración
+                    </button>
+                  </>
+                )}
+              </div>
+            </form>
+          </Panel>
+
+          <Panel
+            title="Qué información agiliza el triaje"
+            subtitle="Al incluir estos 4 datos escritos evitas preguntas adicionales del asistente automático."
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              {triageTips.map((tip) => (
+                <div
+                  key={tip.title}
+                  className="rounded-xl border border-slate-200 bg-surface-studio/70 p-3.5"
+                >
+                  <p className="text-sm font-bold text-brand-navy">{tip.title}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{tip.detail}</p>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </div>
+
+        <Panel
+          title="Mis reportes"
+          subtitle="Casos abiertos en esta pestaña o consulta directa con ID."
+          badge={
+            <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy">
+              {tracked.length}
+            </span>
+          }
+        >
+          {tracked.length ? (
+            <ul className="divide-y divide-slate-200">
+              {tracked.map((item) => (
+                <li key={item.id} className="py-2.5">
+                  <button
+                    type="button"
+                    className="group flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-blue-50"
+                    onClick={() => onNavigate(`/casos/${item.id}`)}
+                  >
+                    <span>
+                      <span className="block font-mono text-sm font-semibold text-brand-cobalt">
+                        {item.ref}
+                      </span>
+                      <span className="block truncate font-mono text-xs text-slate-500">
+                        {item.id}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      size={16}
+                      className="shrink-0 text-slate-400 group-hover:text-brand-cobalt"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl border border-dashed border-slate-300 bg-surface-studio/50 p-4 text-sm text-slate-600">
+              Los reportes que crees en esta pestaña aparecen aquí para acceso rápido.
+            </p>
+          )}
+
+          <form
+            className="mt-5 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = String(new FormData(event.currentTarget).get("id")).trim();
+              if (value) onNavigate(`/casos/${encode(value)}`);
+            }}
+          >
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <label htmlFor={caseIdInput} className="field-label">
+                Consultar por ID del caso
+              </label>
+              <input
+                id={caseIdInput}
+                name="id"
+                className="field font-mono text-sm"
+                placeholder="UUID del reporte"
+                required
+                maxLength={36}
+                autoComplete="off"
+              />
+            </div>
+            <button className="action-secondary" type="submit">
+              Consultar
+            </button>
+          </form>
+        </Panel>
+      </div>
+    </Workspace>
+  );
 }
 
-function PhotoField({ onChange, onConfirm, reset }: {
-  onChange: (file: File | null) => void; onConfirm: (value: boolean) => void; reset?: number;
+function PhotoField({
+  onChange,
+  onConfirm,
+  reset,
+}: {
+  onChange: (file: File | null) => void;
+  onConfirm: (value: boolean) => void;
+  reset?: number;
 }) {
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [selected, select] = useState(false);
-  return <div className="space-y-3">
-    <label className="field-label"><span className="flex items-center gap-2"><Camera size={18} aria-hidden /> Fotografía del equipo (opcional)</span>
-      <input key={reset} name="photo" className="field" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
-        const input = event.currentTarget;
-        const file = input.files?.[0];
-        onConfirm(false);
-        if (file && !validatePhoto(file)) {
-          input.value = '';
-          setError('Selecciona un archivo JPEG, PNG o WebP de hasta 5 MiB.');
-          select(false);
-          onChange(null);
-          return;
-        }
-        setError('');
-        select(Boolean(file));
-        onChange(file ?? null);
-      }} />
-    </label>
-    <Feedback message={error} />
-    <p className="text-sm text-slate-600">La fotografía queda disponible para el personal técnico. Describe también la falla por escrito: el análisis automático utiliza el texto del reporte.</p>
-    {selected && <label className="flex items-start gap-2">
-      <input type="checkbox" required className="mt-1 size-4 accent-brand-cobalt" onChange={event => onConfirm(event.target.checked)} />
-      Confirmo que la foto muestra únicamente el equipo y no contiene datos de pacientes.
-    </label>}
-  </div>;
+  return (
+    <div className="space-y-3">
+      <label className="field-label">
+        <span className="flex items-center gap-2">
+          <Camera size={18} aria-hidden="true" /> Fotografía del equipo (opcional)
+        </span>
+        <input
+          key={reset}
+          name="photo"
+          className="field"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(event) => {
+            const input = event.currentTarget;
+            const file = input.files?.[0];
+            onConfirm(false);
+            if (file && !validatePhoto(file)) {
+              input.value = "";
+              setError("Selecciona un archivo JPEG, PNG o WebP de hasta 5 MiB.");
+              select(false);
+              onChange(null);
+              return;
+            }
+            setError("");
+            select(Boolean(file));
+            onChange(file ?? null);
+          }}
+        />
+      </label>
+      <Feedback message={error} />
+      <p className="text-sm text-slate-600">
+        La fotografía queda disponible para el personal técnico. Describe también la falla por
+        escrito: el análisis automático utiliza únicamente el texto del reporte.
+      </p>
+      {selected && (
+        <label className="flex items-start gap-2 rounded-lg border border-slate-200 bg-surface-studio p-3 text-sm">
+          <input
+            type="checkbox"
+            required
+            className="mt-0.5 size-4 accent-brand-cobalt"
+            onChange={(event) => onConfirm(event.target.checked)}
+          />
+          <span>
+            Confirmo que la foto muestra únicamente el equipo y no contiene datos de pacientes.
+          </span>
+        </label>
+      )}
+    </div>
+  );
 }
 
-export function Report({ kind, value, session, demo, onNavigate }: Navigation & {
-  kind: 'qr' | 'serial'; value: string; session: Session | null; demo: boolean;
+export function Report({
+  kind,
+  value,
+  session,
+  demo,
+  onNavigate,
+}: Navigation & {
+  kind: "qr" | "serial";
+  value: string;
+  session: Session | null;
+  demo: boolean;
 }) {
-  const token = session?.role === 'HOSPITAL' ? session.token : undefined;
+  const token = session?.role === "HOSPITAL" ? session.token : undefined;
   const path = lookupPath(kind, value);
   const { data: device, error, loading, refresh } = useResource<Device>(path, { token });
-  const [description, describe] = useState('');
+  const [description, describe] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [confirmed, confirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failure, fail] = useState('');
+  const [failure, fail] = useState("");
   const createdRef = useRef<{ signature: string; key: string }>(null);
+  const descId = useId();
+  const descHintId = useId();
 
   async function report(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = description.trim();
     if (busy || (!text && !photo) || (photo && !confirmed)) return;
     setBusy(true);
-    fail('');
+    fail("");
     const body = { ...(text && { description: text }), deferAnalysis: Boolean(photo) };
     const signature = JSON.stringify(body);
-    if (createdRef.current?.signature !== signature) createdRef.current = { signature, key: crypto.randomUUID() };
+    if (createdRef.current?.signature !== signature)
+      createdRef.current = { signature, key: crypto.randomUUID() };
     try {
-      const created = await write<CreatedCase>(`${path}/service-requests`, body, { token }, createdRef.current.key);
+      const created = await write<CreatedCase>(
+        `${path}/service-requests`,
+        body,
+        { token },
+        createdRef.current.key,
+      );
       trackCase({ id: created.id, ref: created.ref, token: created.caseToken });
       if (photo) {
         const credentials = { caseToken: created.caseToken };
         try {
           await uploadPhoto(created.id, photo, credentials);
-          if (created.status === 'DRAFT') await write(`${casePath(created.id)}/submit`, undefined, credentials);
-        } catch (error) {
-          sessionStorage.setItem(`medservice.upload-error.${created.id}`, messageOf(error));
+          if (created.status === "DRAFT")
+            await write(`${casePath(created.id)}/submit`, undefined, credentials);
+        } catch (uploadError) {
+          sessionStorage.setItem(`medservice.upload-error.${created.id}`, messageOf(uploadError));
         }
       }
       onNavigate(`/casos/${created.id}`);
-    } catch (error) { fail(messageOf(error)); }
-    finally { setBusy(false); }
+    } catch (submitError) {
+      fail(messageOf(submitError));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  return <Workspace title="Reportar una falla" actions={<button className="action-secondary" onClick={() => onNavigate('/equipo')}>Cambiar equipo</button>}>
-    {loading && <Loading label="Buscando el equipo…" />}
-    {error && <div className="space-y-3"><Feedback message={error} />
-      {kind === 'serial' && !demo && !token
-        ? <button className="action" onClick={() => onNavigate('/panel')}>Ingresar con acceso de hospital</button>
-        : <button className="action-secondary" onClick={refresh}>Reintentar búsqueda</button>}
-    </div>}
-    {device && <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.58fr)]">
-      <p className="rounded-lg border border-slate-200 bg-white p-3 text-brand-navy lg:hidden">
-        <span className="font-semibold">{device.model}</span> · <span className="font-mono text-sm">{device.serialNumber}</span>
-      </p>
-      <Panel title="Descripción de la incidencia">
-        <form className="space-y-5" onSubmit={report}>
-          <label className="field-label">¿Qué ocurrió?
-            <textarea className="field min-h-32" value={description} onChange={event => describe(event.target.value)}
-              maxLength={4000} placeholder="Describe el síntoma, desde cuándo ocurre y qué acciones ya se tomaron." required={!photo} />
-          </label>
-          <PhotoField onChange={setPhoto} onConfirm={confirm} />
-          <Feedback message="Evita incluir datos de pacientes. Si hubo humo, calor inesperado o chispas, menciónalo en el reporte." tone="neutral" />
-          <Feedback message={failure} />
-          <button type="submit" className="action" disabled={busy || (!description.trim() && !photo) || Boolean(photo && !confirmed)}>
-            {busy ? 'Enviando…' : 'Enviar reporte'} <ArrowRight size={17} aria-hidden />
-          </button>
-        </form>
-      </Panel>
-      <Panel title="Equipo identificado"><DeviceFacts device={device} /></Panel>
-    </div>}
-  </Workspace>;
+  return (
+    <Workspace
+      eyebrow="Nuevo reporte de incidencia"
+      title="Reportar una falla"
+      intro="Registra los síntomas observados para que ingeniería biomédica evalúe prioridad y coordine la atención."
+      actions={
+        <button className="action-secondary" onClick={() => onNavigate("/equipo")}>
+          Cambiar equipo
+        </button>
+      }
+    >
+      {loading && <Loading label="Buscando el equipo…" />}
+      {error && (
+        <div className="space-y-3">
+          <Feedback message={error} />
+          {kind === "serial" && !demo && !token ? (
+            <button className="action" onClick={() => onNavigate("/panel")}>
+              Ingresar con acceso de hospital
+            </button>
+          ) : (
+            <button className="action-secondary" onClick={refresh}>
+              Reintentar búsqueda
+            </button>
+          )}
+        </div>
+      )}
+      {device && (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.62fr)]">
+          <p className="rounded-xl border border-slate-200 bg-white p-3.5 text-brand-navy lg:hidden">
+            <span className="font-semibold">{device.model}</span> ·{" "}
+            <span className="font-mono text-sm">{device.serialNumber}</span>
+          </p>
+
+          <Panel
+            title="Descripción de la incidencia"
+            subtitle="Aporta el contexto clínico y técnico necesario para el triaje inicial."
+          >
+            <form className="space-y-5" onSubmit={report}>
+              <AssistantLimitationsNotice variant="report" />
+
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <label htmlFor={descId} className="field-label">
+                    ¿Qué ocurrió?
+                  </label>
+                  <span className="font-mono text-xs text-slate-500">
+                    {description.length} / 4000
+                  </span>
+                </div>
+                <span id={descHintId} className="field-hint">
+                  Incluye: síntoma principal, impacto operativo, si hay equipo de respaldo y si hubo
+                  humo, calor o chispas.
+                </span>
+                <textarea
+                  id={descId}
+                  className="field min-h-36"
+                  value={description}
+                  onChange={(event) => describe(event.target.value)}
+                  aria-describedby={descHintId}
+                  maxLength={4000}
+                  placeholder="Describe el síntoma, desde cuándo ocurre, acciones ya tomadas y si afecta la operación clínica."
+                  required={!photo}
+                />
+              </div>
+
+              <PhotoField onChange={setPhoto} onConfirm={confirm} />
+
+              <Feedback
+                message="Evita incluir datos de pacientes (nombres, expedientes o CURP). Si hubo humo, calor inesperado o chispas, indícalo en el texto y activa el protocolo de emergencia."
+                tone="neutral"
+              />
+              <Feedback message={failure} />
+
+              <button
+                type="submit"
+                className="action"
+                disabled={busy || (!description.trim() && !photo) || Boolean(photo && !confirmed)}
+              >
+                {busy ? "Enviando…" : "Enviar reporte"} <ArrowRight size={17} aria-hidden="true" />
+              </button>
+            </form>
+          </Panel>
+
+          <div className="space-y-6">
+            <Panel
+              title="Equipo identificado"
+              subtitle="Verifica que modelo y serie correspondan al equipo físico."
+            >
+              <DeviceFacts device={device} extended />
+            </Panel>
+
+            <Panel title="Resumen previo al envío">
+              <ul className="space-y-2.5 text-sm text-slate-700">
+                <li className="flex items-center justify-between gap-2">
+                  <span>Descripción escrita</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      description.trim()
+                        ? "bg-emerald-100 text-emerald-900"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {description.trim() ? "Lista" : photo ? "Opcional con foto" : "Pendiente"}
+                  </span>
+                </li>
+                <li className="flex items-center justify-between gap-2">
+                  <span>Fotografía adjunta</span>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                    {photo ? formatBytes(photo.size) : "Sin adjunto"}
+                  </span>
+                </li>
+                {photo && (
+                  <li className="flex items-center justify-between gap-2">
+                    <span>Confirmación sin datos de paciente</span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        confirmed
+                          ? "bg-emerald-100 text-emerald-900"
+                          : "bg-amber-100 text-amber-950"
+                      }`}
+                    >
+                      {confirmed ? "Confirmada" : "Requerida"}
+                    </span>
+                  </li>
+                )}
+              </ul>
+            </Panel>
+          </div>
+        </div>
+      )}
+    </Workspace>
+  );
 }
 
-export function Tracking({ id, session, onNavigate }: Navigation & { id: string; session: Session | null }) {
-  const [savedToken, setToken] = useState(() => trackedCases().find(item => item.id === id)?.token ?? '');
-  const access: Credentials = savedToken ? { caseToken: savedToken } : { token: session?.role === 'HOSPITAL' ? session.token : undefined };
+export function Tracking({
+  id,
+  session,
+  onNavigate,
+}: Navigation & { id: string; session: Session | null }) {
+  const [savedToken, setToken] = useState(
+    () => trackedCases().find((item) => item.id === id)?.token ?? "",
+  );
+  const access: Credentials = savedToken
+    ? { caseToken: savedToken }
+    : { token: session?.role === "HOSPITAL" ? session.token : undefined };
   const path = casePath(id);
   const authorized = Boolean(access.caseToken || access.token);
-  const { data, error, loading, refresh } = useResource<PortalCase>(authorized ? `${path}/status` : null, access, 3000);
-  const [reply, setReply] = useState('');
+  const { data, error, loading, refresh } = useResource<PortalCase>(
+    authorized ? `${path}/status` : null,
+    access,
+    3000,
+  );
+  const [reply, setReply] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [confirmed, confirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [warning, warn] = useState(() => sessionStorage.getItem(`medservice.upload-error.${id}`) || '');
-  const [success, setSuccess] = useState('');
+  const [warning, warn] = useState(
+    () => sessionStorage.getItem(`medservice.upload-error.${id}`) || "",
+  );
+  const [success, setSuccess] = useState("");
+  const replyId = useId();
 
   async function perform(operation: () => Promise<unknown>, message: string) {
     if (busy) return;
     setBusy(true);
-    warn('');
-    setSuccess('');
+    warn("");
+    setSuccess("");
     try {
       await operation();
       sessionStorage.removeItem(`medservice.upload-error.${id}`);
       setSuccess(message);
       refresh();
-    } catch (error) { warn(messageOf(error)); }
-    finally { setBusy(false); }
+    } catch (operationError) {
+      warn(messageOf(operationError));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  return <Workspace title={data ? `Caso ${data.ref}` : 'Seguimiento del caso'}
-    actions={<button className="action-secondary" onClick={() => onNavigate('/equipo')}><ClipboardList size={18} aria-hidden /> Mis reportes</button>}>
-    {(!authorized || (error && !data)) && <Panel title="Acceso al caso">
-      <Feedback message={error} />
-      <form className="mt-3 max-w-xl space-y-3" onSubmit={event => {
-        event.preventDefault();
-        setToken(String(new FormData(event.currentTarget).get('trackingToken')).trim());
-        refresh();
-      }}>
-        <label className="field-label">Código de seguimiento
-          <input name="trackingToken" type="password" required autoComplete="off" className="field" />
-        </label>
-        <button className="action" type="submit">Abrir caso</button>
-      </form>
-    </Panel>}
-    {loading && <Loading />}
-    {data && <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.58fr)]">
-      <div className="min-w-0 space-y-6">
-        {(warning || success || error) && <div className="space-y-3">
-          <Feedback message={warning || error} /><Feedback tone="success" message={success} />
-        </div>}
-        <SafetyNotice data={data} />
-        <Panel title="Estado del servicio">
-          <div className="flex flex-wrap items-center gap-3"><StatusChip status={data.status} /><span className="font-semibold">{priorityName(data.priority)}</span></div>
-          {data.schedule && <p className="mt-4">Visita programada de {dateLabel(data.schedule.start, data.device.timezone)} a {dateLabel(data.schedule.end, data.device.timezone)}.</p>}
-          {data.customerReceivedAt && <p className="mt-4">Recepción confirmada el {dateLabel(data.customerReceivedAt)}.</p>}
-          {!data.customerReceivedAt && ['RESOLUTION_REVIEW', 'RESOLVED', 'CLOSED'].includes(data.status) && data.schedule &&
-            <button className="action-secondary mt-4" disabled={busy} onClick={() => void perform(() => write(`${path}/received`, undefined, access), 'Recepción confirmada.')}>Confirmar recepción</button>}
-          {data.notifications.map(item => <p key={item.id} className="mt-4 rounded-lg bg-blue-50 p-3 text-blue-950">{item.message}</p>)}
-        </Panel>
-        <Panel title="Conversación">
-          <ol aria-live="polite" className="mb-5 space-y-4">{data.messages.map(message => <li key={message.id} className="rounded-lg bg-slate-100 p-3">
-            <p className="text-sm font-semibold">{ { HOSPITAL: 'Hospital', AGENT: 'Agente de servicio', COORDINATOR: 'Coordinación' }[message.author]} · {dateLabel(message.at)}</p>
-            <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{message.content}</p>
-            <ResearchSources research={message.research} />
-          </li>)}</ol>
-          {data.question && !data.messages.some(message => message.content === data.question) && <Feedback message={data.question} tone="neutral" />}
-          {!terminal(data.status) && data.status !== 'DRAFT' && <form className="space-y-3" onSubmit={event => {
-            event.preventDefault();
-            void perform(async () => { await write(`${path}/messages`, { content: reply.trim() }, access); setReply(''); }, 'Respuesta enviada.');
-          }}>
-            <label className="field-label">{data.question ? 'Respuesta a la pregunta' : 'Información adicional'}
-              <textarea className="field" required maxLength={4000} value={reply} onChange={event => setReply(event.target.value)} />
+  const stage = data ? caseStageIndex(data.status) : 0;
+
+  return (
+    <Workspace
+      eyebrow="Seguimiento del reporte"
+      title={data ? `Caso ${data.ref}` : "Seguimiento del caso"}
+      intro={
+        data
+          ? `${data.device.model} · ${data.device.hospitalName} (${data.device.location})`
+          : undefined
+      }
+      actions={
+        <button className="action-secondary" onClick={() => onNavigate("/equipo")}>
+          <ClipboardList size={18} aria-hidden="true" /> Mis reportes
+        </button>
+      }
+    >
+      {(!authorized || (error && !data)) && (
+        <Panel
+          title="Acceso al caso"
+          subtitle="Ingresa el código de seguimiento generado cuando creaste el reporte."
+        >
+          <Feedback message={error} />
+          <form
+            className="mt-3 max-w-xl space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setToken(String(new FormData(event.currentTarget).get("trackingToken")).trim());
+              refresh();
+            }}
+          >
+            <label className="field-label">
+              Código de seguimiento
+              <input
+                name="trackingToken"
+                type="password"
+                required
+                autoComplete="off"
+                className="field"
+              />
             </label>
-            <button className="action" disabled={busy || !reply.trim()} type="submit">Enviar respuesta</button>
-          </form>}
+            <button className="action" type="submit">
+              Abrir caso
+            </button>
+          </form>
         </Panel>
-      </div>
-      <div className="min-w-0 space-y-6">
-        <Panel title="Equipo"><DeviceFacts device={data.device} /></Panel>
-        {(data.attachments.length > 0 || data.status === 'DRAFT') && <Panel title="Evidencia">
-          <ul className="mb-3 space-y-2">{data.attachments.map((file, index) => <li key={file.id}>
-            <button className="text-link" disabled={busy} onClick={() => void perform(() => downloadPhoto(id, file.id, access), 'Fotografía descargada.')}>Descargar fotografía {index + 1}</button>
-          </li>)}</ul>
-          {data.status === 'DRAFT' && <form className="space-y-4" onSubmit={event => {
-            event.preventDefault();
-            void perform(async () => {
-              if (photo && confirmed) { await uploadPhoto(id, photo, access); setPhoto(null); }
-              await write(`${path}/submit`, undefined, access);
-            }, 'Reporte enviado.');
-          }}>
-            <PhotoField onChange={setPhoto} onConfirm={confirm} />
-            <button className="action" disabled={busy || Boolean(photo && !confirmed)} type="submit">Enviar borrador</button>
-          </form>}
-        </Panel>}
-        {savedToken && <details className="rounded-xl border border-slate-200 bg-white p-5">
-          <summary className="cursor-pointer font-semibold">Datos de seguimiento</summary>
-          <p className="mt-3 break-all text-sm">ID del caso {id}</p>
-          <label className="field-label mt-2">Código de seguimiento
-            <input className="field font-mono" value={savedToken} readOnly onFocus={event => event.target.select()} />
-          </label>
-        </details>}
-      </div>
-    </div>}
-  </Workspace>;
+      )}
+      {loading && <Loading label="Cargando información del reporte…" />}
+      {data && (
+        <div className="space-y-6">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                Estado y prioridad
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <StatusChip status={data.status} />
+                <PriorityChip priority={data.priority} />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                Registro y actualización
+              </p>
+              <p className="mt-2 text-sm font-semibold text-brand-navy">
+                Creado: {dateLabel(data.createdAt, data.device.timezone)}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Último cambio: {dateLabel(data.updatedAt, data.device.timezone)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                Visita técnica
+              </p>
+              {data.schedule ? (
+                <p className="mt-2 text-sm font-semibold text-brand-navy">
+                  {dateLabel(data.schedule.start, data.device.timezone)}
+                </p>
+              ) : (
+                <p className="mt-2 text-sm text-slate-600">Pendiente de programación</p>
+              )}
+              {data.customerReceivedAt && (
+                <p className="mt-0.5 text-xs font-medium text-emerald-800">Recepción confirmada</p>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                Evidencia y seguridad
+              </p>
+              <p className="mt-2 text-sm font-semibold text-brand-navy">
+                {data.attachments.length}{" "}
+                {data.attachments.length === 1 ? "fotografía" : "fotografías"}
+              </p>
+              <p
+                className={`mt-0.5 text-xs font-medium ${data.safetyEscalated ? "text-red-800" : "text-slate-600"}`}
+              >
+                {data.safetyEscalated
+                  ? "Escalamiento de seguridad P1 activo"
+                  : "Sin escalamiento P1"}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-brand-navy">Progreso de atención</p>
+              {activeSafety(data.status) && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-100 px-3 py-0.5 text-xs font-semibold text-red-900">
+                  <ShieldAlert size={14} aria-hidden="true" /> Programación detenida por revisión de
+                  seguridad
+                </span>
+              )}
+              {data.status === "CANCELLED" && (
+                <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-0.5 text-xs font-semibold text-slate-700">
+                  Caso cancelado
+                </span>
+              )}
+            </div>
+            <ol className="grid gap-2 sm:grid-cols-4">
+              {progressStages.map((item, index) => {
+                const done = data.status !== "CANCELLED" && index < stage;
+                const current = data.status !== "CANCELLED" && index === stage;
+                return (
+                  <li
+                    key={item.label}
+                    className={`rounded-xl border px-3 py-2.5 text-xs sm:text-sm ${
+                      current
+                        ? "border-brand-cobalt bg-brand-cobalt/8 font-semibold text-brand-cobalt"
+                        : done
+                          ? "border-emerald-200 bg-emerald-50 font-medium text-emerald-900"
+                          : "border-slate-200 bg-surface-studio/60 text-slate-600"
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      {done && <CheckCircle2 size={14} aria-hidden="true" />}
+                      {item.short}
+                    </span>
+                    <span className="mt-0.5 block text-xs font-normal text-slate-600">
+                      {item.label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)]">
+            <div className="min-w-0 space-y-6">
+              {(warning || success || error) && (
+                <div className="space-y-3">
+                  <Feedback message={warning || error} />
+                  <Feedback tone="success" message={success} />
+                </div>
+              )}
+              <SafetyNotice data={data} />
+
+              <Panel
+                title="Estado del servicio"
+                subtitle="Ventana de atención y avisos emitidos por coordinación."
+              >
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <StatusChip status={data.status} />
+                  <PriorityChip priority={data.priority} />
+                </div>
+
+                {data.schedule && (
+                  <div className="mt-4 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm text-emerald-950">
+                    <CalendarClock
+                      size={18}
+                      className="mt-0.5 shrink-0 text-emerald-800"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p className="font-semibold">Visita técnica programada</p>
+                      <p className="mt-0.5">
+                        De {dateLabel(data.schedule.start, data.device.timezone)} a{" "}
+                        {dateLabel(data.schedule.end, data.device.timezone)}.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {data.customerReceivedAt && (
+                  <p className="mt-4 rounded-xl border border-slate-200 bg-surface-studio p-3 text-sm text-brand-navy">
+                    Recepción confirmada el{" "}
+                    {dateLabel(data.customerReceivedAt, data.device.timezone)}.
+                  </p>
+                )}
+
+                {!data.customerReceivedAt &&
+                  ["RESOLUTION_REVIEW", "RESOLVED", "CLOSED"].includes(data.status) &&
+                  data.schedule && (
+                    <button
+                      className="action-secondary mt-4"
+                      disabled={busy}
+                      onClick={() =>
+                        void perform(
+                          () => write(`${path}/received`, undefined, access),
+                          "Recepción confirmada.",
+                        )
+                      }
+                    >
+                      Confirmar recepción
+                    </button>
+                  )}
+
+                {data.notifications.length > 0 && (
+                  <div className="mt-4 space-y-2.5">
+                    <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                      Notificaciones al hospital
+                    </p>
+                    {data.notifications.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-xl border border-blue-200 bg-blue-50/80 p-3.5 text-blue-950"
+                      >
+                        <p className="text-xs font-medium text-blue-900">
+                          {dateLabel(item.at, data.device.timezone)}
+                        </p>
+                        <p className="mt-1 text-sm">{item.message}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Panel>
+
+              <Panel
+                title="Conversación"
+                subtitle="Historial entre el personal del hospital, el chatbot de triaje y coordinación."
+                badge={
+                  <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy">
+                    {data.messages.length}
+                  </span>
+                }
+              >
+                <AssistantLimitationsNotice variant="chat" />
+                <div className="mb-5">
+                  <MessageList messages={data.messages} timezone={data.device.timezone} />
+                </div>
+
+                {data.question &&
+                  !data.messages.some((message) => message.content === data.question) && (
+                    <div className="mb-4">
+                      <Feedback message={`Pregunta pendiente: ${data.question}`} tone="neutral" />
+                    </div>
+                  )}
+
+                {!terminal(data.status) && data.status !== "DRAFT" && (
+                  <form
+                    className="space-y-3 border-t border-slate-100 pt-4"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void perform(async () => {
+                        await write(`${path}/messages`, { content: reply.trim() }, access);
+                        setReply("");
+                      }, "Respuesta enviada.");
+                    }}
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <label htmlFor={replyId} className="field-label">
+                        {data.question ? "Respuesta a la pregunta" : "Información adicional"}
+                      </label>
+                      <span className="font-mono text-xs text-slate-500">
+                        {reply.length} / 4000
+                      </span>
+                    </div>
+                    <textarea
+                      id={replyId}
+                      className="field min-h-24"
+                      required
+                      maxLength={4000}
+                      placeholder="Escribe detalles adicionales o responde a la pregunta del triaje…"
+                      value={reply}
+                      onChange={(event) => setReply(event.target.value)}
+                    />
+                    <button className="action" disabled={busy || !reply.trim()} type="submit">
+                      Enviar respuesta
+                    </button>
+                  </form>
+                )}
+              </Panel>
+            </div>
+
+            <div className="min-w-0 space-y-6">
+              <Panel title="Equipo">
+                <DeviceFacts device={data.device} extended />
+              </Panel>
+
+              {(data.attachments.length > 0 || data.status === "DRAFT") && (
+                <Panel
+                  title="Evidencia"
+                  subtitle="Fotografías adjuntas disponibles para el equipo técnico."
+                  badge={
+                    <span className="rounded-full border border-slate-200 bg-surface-studio px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-navy">
+                      {data.attachments.length}
+                    </span>
+                  }
+                >
+                  {data.attachments.length > 0 && (
+                    <ul className="mb-3 space-y-2">
+                      {data.attachments.map((file, index) => (
+                        <li
+                          key={file.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-surface-studio/70 px-3 py-2.5 text-sm"
+                        >
+                          <button
+                            type="button"
+                            className="text-link inline-flex items-center gap-1.5"
+                            disabled={busy}
+                            onClick={() =>
+                              void perform(
+                                () => downloadPhoto(id, file.id, access),
+                                "Fotografía descargada.",
+                              )
+                            }
+                          >
+                            <Download size={15} aria-hidden="true" />
+                            Descargar fotografía {index + 1}
+                          </button>
+                          <span className="font-mono text-xs text-slate-600">
+                            {file.mimeType.replace("image/", "").toUpperCase()} ·{" "}
+                            {formatBytes(file.size)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {data.status === "DRAFT" && (
+                    <form
+                      className="space-y-4"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void perform(async () => {
+                          if (photo && confirmed) {
+                            await uploadPhoto(id, photo, access);
+                            setPhoto(null);
+                          }
+                          await write(`${path}/submit`, undefined, access);
+                        }, "Reporte enviado.");
+                      }}
+                    >
+                      <PhotoField onChange={setPhoto} onConfirm={confirm} />
+                      <button
+                        className="action"
+                        disabled={busy || Boolean(photo && !confirmed)}
+                        type="submit"
+                      >
+                        Enviar borrador
+                      </button>
+                    </form>
+                  )}
+                </Panel>
+              )}
+
+              {savedToken && (
+                <details className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <summary className="cursor-pointer font-semibold text-brand-navy">
+                    Datos de seguimiento
+                  </summary>
+                  <p className="mt-3 break-all font-mono text-xs text-slate-600">
+                    ID del caso: {id}
+                  </p>
+                  <label className="field-label mt-3">
+                    Código de seguimiento
+                    <input
+                      className="field font-mono text-sm"
+                      value={savedToken}
+                      readOnly
+                      onFocus={(event) => event.target.select()}
+                    />
+                  </label>
+                </details>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </Workspace>
+  );
 }
