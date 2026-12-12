@@ -70,7 +70,9 @@ export const assessment = object({
     evidenceAgainst: strings, sourceReferences: strings,
   })), nextBestQuestion: nullable(Type.String()), proposedAction: Type.String(), requiredCertification: Type.String(),
   possiblePartNumbers: strings, requiresHumanReview: Type.Boolean(),
-  aiSummary: Type.Optional(object({ source: choice(['GEMINI', 'RULES']), summary: Type.String(), symptoms: strings, facts: strings })),
+  aiSummary: Type.Optional(object({ source: choice(['GEMINI', 'RULES']), summary: Type.String(), symptoms: strings, facts: strings,
+    fallbackReason: Type.Optional(choice(['NOT_CONFIGURED', 'HTTP_ERROR', 'INVALID_OUTPUT', 'UNAVAILABLE', 'SAFETY_BYPASS'])),
+  })),
 });
 export const detail = object({
   ...portalFields, contract: nullable(object({

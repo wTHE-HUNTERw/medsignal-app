@@ -159,7 +159,7 @@ export async function handleApi(request: Request, path: string): Promise<Respons
   if (!match?.m) return errorResponse(404, 'ROUTE_NOT_FOUND', 'La ruta no existe.', requestId);
   const config = loadConfig();
   const store = new Store();
-  const svc = new Service(config, store, new Agent(loadSkill(), config.model), new Attachments());
+  const svc = new Service(config, store, new Agent(loadSkill()), new Attachments());
   const ctx: Ctx = {
     request, url, svc, store, params: match.m.slice(1),
     access: () => {

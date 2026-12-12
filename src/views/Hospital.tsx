@@ -90,6 +90,7 @@ function PhotoField({ onChange, onConfirm, reset }: {
       }} />
     </label>
     <Feedback message={error} />
+    <p className="text-sm text-slate-600">La fotografía queda disponible para el personal técnico. Describe también la falla por escrito: el análisis automático utiliza el texto del reporte.</p>
     {selected && <label className="flex items-start gap-2">
       <input type="checkbox" required className="mt-1 size-4 accent-brand-cobalt" onChange={event => onConfirm(event.target.checked)} />
       Confirmo que la foto muestra únicamente el equipo y no contiene datos de pacientes.
