@@ -114,15 +114,33 @@ describe("Conversación de servicio", () => {
     expect(item.order).toBeDefined();
   });
 
-  it("deriva respuesta ambigua a coordinación sin crear una orden incompleta", async () => {
+  it("aclara una respuesta ambigua antes de derivar a coordinación", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     const { item, send } = await report("El equipo no funciona.");
     expect(item.question).toContain("otro equipo");
     await send("No sé");
+    expect(item.status).toBe("NEEDS_INFORMATION");
+    expect(item.question).toContain("responsable del área");
+    await send("No lo sabemos");
     expect(item.status).toBe("NEEDS_REVIEW");
     expect(item.order).toBeUndefined();
     expect(item.intake?.missingFields).toContain("backupAvailable");
     expect(item.messages.at(-1)?.content).toContain("Aún faltan datos");
+  });
+
+  it("continúa orientando cuando el hospital responde que no detecta nada", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const { item, send } = await report("Necesito ayuda");
+    await send("pues no detecta nada");
+    expect(item.status).toBe("NEEDS_INFORMATION");
+    expect(item.question).toContain("qué debería hacer o detectar");
+    expect(item.order).toBeUndefined();
+    await send("No podemos usar el equipo");
+    expect(item.intake?.operationalImpact).toBe("UNAVAILABLE");
+    expect(item.question).toContain("otro equipo");
+    await send("No");
+    expect(item.intake?.backupAvailable).toBe(false);
+    expect(item.order).toBeDefined();
   });
 
   it("incluye la skill operativa en la solicitud al proveedor existente", async () => {
