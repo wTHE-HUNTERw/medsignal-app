@@ -35,7 +35,6 @@ export const demoCatalog: Catalog = {
 
 export type Config = {
   demo: boolean; signingSecret: string; publicBaseUrl?: string;
-  model?: { apiKey: string; name: string };
   catalog: Catalog; credentials: ReadonlyMap<string, Actor>;
 };
 

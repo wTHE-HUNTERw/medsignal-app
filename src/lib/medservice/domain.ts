@@ -42,7 +42,8 @@ export type Assessment = {
   }[];
   nextBestQuestion: string | null; proposedAction: string; requiredCertification: string;
   possiblePartNumbers: string[]; requiresHumanReview: boolean;
-  aiSummary?: { source: 'GEMINI' | 'RULES'; summary: string; symptoms: string[]; facts: string[] };
+  aiSummary?: { source: 'GEMINI' | 'RULES'; summary: string; symptoms: string[]; facts: string[];
+    fallbackReason?: 'NOT_CONFIGURED' | 'HTTP_ERROR' | 'INVALID_OUTPUT' | 'UNAVAILABLE' | 'SAFETY_BYPASS'; };
 };
 export type Attachment = {
   id: string; mimeType: string; size: number; uploadedBy: string; hospitalVisible: boolean;
@@ -141,9 +142,13 @@ function isNegated(prefix: string, match: string) {
   if (/\b(?:no|nadie|no se|ni)\s+$/.test(prefix) &&
       /^(?:exploto|estallo|revento|incendio|murio|murieron|morimos|fallecio|fallecieron)$/.test(match)) return true;
   if (/\b(?:no hay|no hubo|sin) (?:una?|ninguna?|personas?)\s+$/.test(prefix)) return true;
-  const absent = /\b(?:sin|no hay|no hubo|no tiene|no sale|no huele a|ausencia de|nadie(?: esta| salio| resulto| quedo)?|ningun\w*(?: persona)?(?: esta| salio| resulto| quedo)?|no se (?:vio|observo|detecta|detecto|detectaron))\s+(?:(?:una?|ninguna?)\s+)?(.*)$/.exec(prefix);
+  // Match local denials, including comma/"ni" enumerations. A contrast or
+  // sentence boundary is already split by safetySignals, so later hazards survive.
+  if (/\b(?:no se|no|nunca se|nunca|jamas se)\s+$/.test(prefix) &&
+      /^(?:se calento|sobrecalent\w*|recalent\w*|humea\w*|chispe\w*|explot\w*|estall\w*|revent\w*)$/.test(match)) return true;
+  const absent = /\b(?:sin|no hay|no hubo|no tiene|no presenta|no presento|no observamos|no sale|no huele a|ausencia de|nadie(?: esta| salio| resulto| quedo)?|ningun\w*(?: persona)?(?: esta| salio| resulto| quedo)?|no se (?:vio|observo|detecta|detecto|detectaron))\s+(?:(?:una?|ninguna?)\s+)?(.*)$/.exec(prefix);
   // A direct denial may enumerate several symptoms with a comma or "ni".
-  return absent && /^(?:(?:olor|olores|humo|fuego|llamas|chispas|descarga electrica|calentamiento|calor|lesiones?|liquido|agua|danos?|explosion|heridos?|lesionados?|lastimados?|muertos?|fallecidos?|personas? heridas?)\s*(?:,\s*|ni\s+|y\s+))*$/
+  return absent && /^(?:(?:olor(?: a quemado)?|olores|humo|fuego|llamas|chispas|descarga electrica|calentamiento|calor|lesiones?|liquido|agua|danos?|explosion|heridos?|lesionados?|lastimados?|muertos?|fallecidos?|personas? heridas?)\s*(?:,\s*)?(?:(?:ni|y)\s+)?)*$/
     .test(absent[1]!.trimStart());
 }
 

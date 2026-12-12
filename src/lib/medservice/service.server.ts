@@ -327,10 +327,9 @@ export class Service {
     const { item, runId } = snapshot;
     const traces: ServiceCase['runs'][number]['tools'] = [];
     try {
-      const images = this.config.model ? await Promise.all(item.attachments
-        .filter(attachment => attachment.storageKey).slice(-2)
-        .map(async attachment => ({ mimeType: attachment.mimeType, bytes: await this.attachments.get(attachment.storageKey!) }))) : [];
-      const output = await this.agent.run(item, this.config, images, traces);
+      // Existing Gemini integration is text-only. Photos remain evidence for
+      // authorized staff and are never silently sent to another provider.
+      const output = await this.agent.run(item, this.config, traces);
       await this.store.mutate(id, orgId, (current, slotFree) =>
         this.applyRun(current, snapshot, output, traces, slotFree));
     } catch (error) {
@@ -371,6 +370,7 @@ export class Service {
     current.analysisPending = false;
     current.intake = output.intake;
     current.assessment = output.assessment;
+    run.model = output.assessment.aiSummary?.source === 'GEMINI' ? this.agent.model : 'rules';
     current.contract = output.contract;
     current.history = output.history;
     current.priority = current.priorityOverride ?? (current.safetyEscalated ? 'P1' : calculatePriority(output.intake));
@@ -380,8 +380,17 @@ export class Service {
     } else {
       const question = output.assessment.nextBestQuestion;
       const alreadyAsked = current.messages.some(entry => entry.author === 'AGENT' && entry.content === question);
-      if (question && !alreadyAsked && ['INTAKE', 'NEEDS_INFORMATION'].includes(current.status)) {
+      if (question && !alreadyAsked && current.questionsAsked < 6 && ['INTAKE', 'NEEDS_INFORMATION'].includes(current.status)) {
         this.ask(current, { runId }, question);
+      } else if (output.intake.missingFields.length) {
+        // No order while required information remains unresolved. Repeated or
+        // exhausted questions go to a coordinator instead of pretending intake
+        // is complete or trapping the hospital in an endless questionnaire.
+        if (['INTAKE', 'NEEDS_INFORMATION'].includes(current.status)) transition(current, 'TRIAGED', { runId });
+        if (current.status === 'TRIAGED') transition(current, 'NEEDS_REVIEW', { runId });
+        current.question = undefined;
+        agentReply(current, 'Registré la información disponible. Aún faltan datos para preparar una orden completa; coordinación revisará el caso sin repetir las mismas preguntas.');
+        event(current, 'INTAKE_REVIEW_REQUIRED', { runId }, { missingFields: output.intake.missingFields });
       } else {
         const wasWaiting = ['INTAKE', 'NEEDS_INFORMATION'].includes(current.status);
         if (wasWaiting) transition(current, 'TRIAGED', { runId });

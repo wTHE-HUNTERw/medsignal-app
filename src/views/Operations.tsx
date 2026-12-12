@@ -178,6 +178,8 @@ export function CaseWorkspace({ session, id, order, onNavigate }: Navigation & {
                 Resumen {data.assessment.aiSummary.source === 'GEMINI' ? 'generado con Gemini' : 'por reglas'}
               </p>
               <p className="mb-2">{data.assessment.aiSummary.summary}</p>
+              {data.assessment.aiSummary.fallbackReason && data.assessment.aiSummary.fallbackReason !== 'SAFETY_BYPASS' &&
+                <p role="status" className="mb-2 text-sm text-amber-800">Análisis limitado: se aplicaron reglas locales porque el análisis de IA no estuvo disponible o no pasó la validación. Revisa los datos antes de aprobar la orden.</p>}
               {data.assessment.aiSummary.symptoms.length > 0 && <ul className="list-disc pl-5 text-sm">
                 {data.assessment.aiSummary.symptoms.map((symptom, index) => <li key={index}>{symptom}</li>)}</ul>}
               {data.assessment.aiSummary.facts.length > 0 && <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">

@@ -32,6 +32,68 @@ async function report(description: string) {
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('Conversación de servicio', () => {
+  it('no escala negaciones de calor, humo, chispas ni olor', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    for (const text of [
+      'No se calentó el equipo.',
+      'Sin humo, ni chispas ni olor a quemado.',
+      'No hay humo ni olor a quemado ni chispas.',
+      'No presenta calentamiento.',
+    ]) expect(safetySignals([text]), text).toEqual([]);
+    expect(safetySignals(['Sin humo, ni chispas, pero sí olor a quemado.']).map(s => s.code)).toContain('BURNING_SMELL');
+    expect(safetySignals(['No se calentó ayer. Hoy se calentó.']).map(s => s.code)).toContain('UNEXPECTED_HEAT');
+  });
+
+  it('conserva peligro real después de una negación', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const { item } = await report('No hay humo, pero sí chispas.');
+    expect(item.priority).toBe('P1');
+    expect(item.status).toBe('SAFETY_ESCALATED');
+  });
+
+  it('resuelve impacto y respaldo antes de preguntar por transductores', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const { item, send } = await report('El transductor hace ruido.');
+    expect(item.question).toContain('completamente');
+    await send('Sí');
+    expect(item.question).toContain('otro equipo');
+    await send('No');
+    expect(item.priority).toBe('P2');
+    expect(item.question).toContain('todos los transductores');
+    expect(item.order).toBeUndefined();
+    await send('No');
+    expect(item.intake?.missingFields).toEqual([]);
+    expect(item.order).toBeDefined();
+  });
+
+  it('deriva respuesta ambigua a coordinación sin crear una orden incompleta', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const { item, send } = await report('El equipo no funciona.');
+    expect(item.question).toContain('otro equipo');
+    await send('No sé');
+    expect(item.status).toBe('NEEDS_REVIEW');
+    expect(item.order).toBeUndefined();
+    expect(item.intake?.missingFields).toContain('backupAvailable');
+    expect(item.messages.at(-1)?.content).toContain('Aún faltan datos');
+  });
+
+  it('incluye la skill operativa en la solicitud al proveedor existente', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test');
+    const fetcher = vi.fn(async () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+      summary: 'Falla parcial', symptoms: ['Imagen intermitente'], facts: ['La imagen va y viene'],
+      impact: 'DEGRADED', backup: 'UNKNOWN', danger: 'NONE', actionsAlreadyTaken: [], affectedTransducers: 'UNKNOWN',
+    }) }] } }] }));
+    vi.stubGlobal('fetch', fetcher);
+    const { item } = await report('La imagen va y viene');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const request = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    expect(request[0]).toContain('generativelanguage.googleapis.com');
+    expect(String(request[1].body)).toContain('Medical device service');
+    expect(item.assessment?.summary).toBe('Falla parcial');
+    expect(item.intake?.observedEvidence).toEqual(['La imagen va y viene']);
+    expect(item.runs.at(-1)?.model).toBe('gemini-3.5-flash-lite');
+  });
+
   it('detiene las preguntas, responde al seguimiento y conserva P1 sin consultar a Gemini', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test');
     const fetcher = vi.fn();
