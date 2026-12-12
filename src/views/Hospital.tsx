@@ -988,9 +988,11 @@ export function Tracking({
                   )}
 
                 {canSendReply && (
-                  <div className="mb-4 rounded-xl border border-slate-200 p-4">
-                    <p className="text-sm font-semibold">¿Se resolvió la falla?</p>
-                    <p className="mt-1 text-sm text-slate-600">
+                  <div className="mb-4 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                    <p className="text-sm font-semibold dark:text-slate-100">
+                      ¿Se resolvió la falla?
+                    </p>
+                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                       El caso no se cierra por haber leído la respuesta. Confirma el resultado o
                       solicita más ayuda.
                     </p>
