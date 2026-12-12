@@ -1,5 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HomeShowcase } from "@/components/HomeShowcase";
 
@@ -55,6 +56,23 @@ describe("HomeShowcase", () => {
     expect(rootEl).toHaveTextContent(/escalamiento automático p1/i);
     expect(rootEl).toHaveTextContent(/cómo funciona medservice/i);
     expect(rootEl).toHaveTextContent(/ultrago 200/i);
+  });
+
+  it.each([
+    ["Monitor multiparámetro V12", "V12-000112", "demo-monitor-v12-000112"],
+    ["RespiraPro S4", "RP4-000111", "demo-respirapro-s4-rp4-000111"],
+  ])("abre %s por serie y por QR desde la portada", (name, serialNumber, qrToken) => {
+    const { container: rootEl, onNavigate } = renderHome(true);
+    const page = within(rootEl);
+
+    act(() => {
+      page.getByRole("button", { name: "Reportar " + name + " por serie" }).click();
+    });
+    expect(onNavigate).toHaveBeenLastCalledWith("/serie/" + serialNumber);
+    act(() => {
+      page.getByRole("button", { name: "Abrir QR de " + name }).click();
+    });
+    expect(onNavigate).toHaveBeenLastCalledWith("/r/" + qrToken);
   });
 
   it("switches hero slides when clicking slide controls", () => {

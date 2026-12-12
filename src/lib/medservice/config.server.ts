@@ -1,7 +1,8 @@
-import { roles, type Actor, type Catalog } from "./domain";
+import { roles, type Actor, type Catalog, type DeviceCategory } from "./domain";
 import { hash } from "./crypto.server";
+import { demoEquipment, demoHospital } from "./demo-equipment";
 
-export const DEMO_QR = "demo-ultrago-200-ug2-001847";
+export const DEMO_QR = demoEquipment[0].qrToken;
 export const demoUsers: Record<string, Actor> = {
   "demo-coordinador": { id: "coordinator_demo", role: "COORDINATOR", orgId: "org_demo" },
   "demo-seguridad": { id: "safety_demo", role: "SAFETY", orgId: "org_demo" },
@@ -20,50 +21,56 @@ export const demoUsers: Record<string, Actor> = {
   "demo-admin": { id: "admin_demo", role: "ADMIN", orgId: "org_demo" },
 };
 
-const ultraGo200 = {
-  manufacturer: "Demo Medical",
-  model: "UltraGo 200",
-  category: "ULTRASOUND",
-} as const;
+const [ultraGo200, monitorV12, respiraProS4] = demoEquipment;
+const demoCertifications: Record<DeviceCategory, string> = {
+  ULTRASOUND: "ULTRASOUND_L1",
+  PATIENT_MONITOR: "PATIENT_MONITOR_L1",
+  VENTILATOR: "VENTILATOR_L1",
+};
+const demoContract: Catalog["contracts"][string] = {
+  type: "Mantenimiento integral",
+  start: "2025-01-01",
+  end: "2099-01-01",
+  warrantyEndsAt: "2099-01-01",
+  slaHours: { P1: 2, P2: 8, P3: 48, P4: 96 },
+};
 
 export const demoCatalog: Catalog = {
-  devices: [
-    {
-      ...ultraGo200,
-      id: "device_demo",
-      orgId: "org_demo",
-      hospitalId: "hospital_demo",
-      hospitalName: "Hospital Demo",
-      serialNumber: "UG2-001847",
-      location: "Ingeniería biomédica",
-      timezone: "America/Mexico_City",
+  devices: demoEquipment.map(
+    ({ id, manufacturer, model, category, serialNumber, location, qrToken }) => ({
+      ...demoHospital,
+      id,
+      manufacturer,
+      model,
+      category,
+      serialNumber,
+      location,
       get qrHash() {
-        return hash(DEMO_QR);
+        return hash(qrToken);
       },
-      certification: "ULTRASOUND_L1",
-      region: "CDMX",
-    },
-  ],
+      certification: demoCertifications[category],
+    }),
+  ),
   technicians: [
     {
       id: "tech_demo",
       orgId: "org_demo",
       name: "Técnico Demo",
       region: "CDMX",
-      certifications: ["ULTRASOUND_L1"],
+      certifications: Object.values(demoCertifications),
       availability: [{ start: "2025-01-01T00:00:00.000Z", end: "2099-01-01T00:00:00.000Z" }],
     },
   ],
-  contracts: {
-    device_demo: {
-      type: "Mantenimiento integral",
-      start: "2025-01-01",
-      end: "2099-01-01",
-      warrantyEndsAt: "2099-01-01",
-      slaHours: { P1: 2, P2: 8, P3: 48, P4: 96 },
-    },
+  contracts: Object.fromEntries(demoEquipment.map(({ id }) => [id, demoContract])),
+  history: {
+    [ultraGo200.id]: ["Inspección preventiva registrada. Sin incidentes de seguridad."],
+    [monitorV12.id]: [
+      "Registro de inspección ficticio del monitor en el catálogo de demostración.",
+    ],
+    [respiraProS4.id]: [
+      "Registro de mantenimiento ficticio del ventilador en el catálogo de demostración.",
+    ],
   },
-  history: { device_demo: ["Inspección preventiva registrada. Sin incidentes de seguridad."] },
   documents: [
     {
       id: "manual_ultrago_200",
@@ -74,6 +81,26 @@ export const demoCatalog: Catalog = {
       version: "1.0",
       section: "3.2 · Ausencia de imagen",
       text: "Sin imagen con transductor conectado. Registre si ocurre con uno o con todos los transductores. Un técnico certificado debe revisar el transductor y el registro de errores. Partes de referencia: UGT-200.",
+    },
+    {
+      id: "ficha_monitor_v12",
+      orgId: demoHospital.orgId,
+      manufacturer: monitorV12.manufacturer,
+      model: monitorV12.model,
+      title: "Ficha sintética de servicio del Monitor V12",
+      version: "1.0",
+      section: "1 · Registro de la incidencia",
+      text: "Monitor sin imagen o que no enciende. Registre el síntoma observado y el impacto operativo para la revisión técnica.",
+    },
+    {
+      id: "ficha_respirapro_s4",
+      orgId: demoHospital.orgId,
+      manufacturer: respiraProS4.manufacturer,
+      model: respiraProS4.model,
+      title: "Ficha sintética de servicio del RespiraPro S4",
+      version: "1.0",
+      section: "1 · Registro de la incidencia",
+      text: "Ventilador fuera de servicio o con alarma reportada. Registre el síntoma observado y la disponibilidad de respaldo para la revisión técnica.",
     },
   ],
   parts: [

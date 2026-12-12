@@ -42,9 +42,8 @@ import {
 } from "@/components/Workspace";
 import { SafetyNotice } from "@/components/SafetyNotice";
 import { AgentActivity } from "@/components/AgentActivity";
+import { demoEquipment } from "@/lib/medservice/demo-equipment";
 
-const demoQr = "/r/demo-ultrago-200-ug2-001847";
-const demoSerial = "UG2-001847";
 type Navigation = { onNavigate: (path: string) => void };
 
 const triageTips = [
@@ -104,10 +103,15 @@ function caseStageIndex(status: Status): number {
 export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
   const tracked = trackedCases();
   const [kind, setKind] = useState<"serial" | "qr">("serial");
+  const [selectedDemoId, setSelectedDemoId] = useState<string>(demoEquipment[0].id);
+  const selectedDemo = demoEquipment.find(({ id }) => id === selectedDemoId) ?? demoEquipment[0];
+  const demoSerial = selectedDemo.serialNumber;
+  const demoQr = "/r/" + encode(selectedDemo.qrToken);
   const methodId = useId();
   const identifierId = useId();
   const hintId = useId();
   const caseIdInput = useId();
+  const demoSelectId = useId();
 
   function identify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -173,7 +177,7 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
                   className="field"
                   name="identifier"
                   aria-describedby={hintId}
-                  placeholder={kind === "qr" ? demoQr : demo ? demoSerial : "Ej. UG2-001847"}
+                  placeholder={kind === "qr" ? demoQr : demo ? demoSerial : "Ej. " + demoSerial}
                   required
                   maxLength={512}
                   autoComplete="off"
@@ -184,11 +188,31 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
                 <button className="action" type="submit">
                   Buscar equipo <ArrowRight size={17} aria-hidden="true" />
                 </button>
-                {demo && (
-                  <>
+              </div>
+              {demo && (
+                <div className="space-y-3 border-t border-slate-100 pt-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor={demoSelectId} className="field-label">
+                      Equipo de demostración
+                    </label>
+                    <select
+                      id={demoSelectId}
+                      name="demo-equipment"
+                      className="field"
+                      value={selectedDemoId}
+                      onChange={(event) => setSelectedDemoId(event.target.value)}
+                    >
+                      {demoEquipment.map((example) => (
+                        <option key={example.id} value={example.id}>
+                          {example.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
                     <button
                       className="action-secondary"
-                      onClick={() => onNavigate(`/serie/${demoSerial}`)}
+                      onClick={() => onNavigate("/serie/" + encode(demoSerial))}
                       type="button"
                     >
                       Serie {demoSerial}
@@ -200,9 +224,9 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
                     >
                       <QrCode size={17} aria-hidden="true" /> Probar QR de demostración
                     </button>
-                  </>
-                )}
-              </div>
+                  </div>
+                </div>
+              )}
             </form>
           </Panel>
 

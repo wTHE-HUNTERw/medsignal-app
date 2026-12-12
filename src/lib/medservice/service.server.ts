@@ -3,6 +3,7 @@ import { Agent, deviceView } from "./agent.server";
 import { Attachments } from "./attachments.server";
 import type { Config } from "./config.server";
 import { hash, safeEqual, sign } from "./crypto.server";
+import { demoEquipment, demoHospital } from "./demo-equipment";
 import {
   AppError,
   calculatePriority,
@@ -193,7 +194,11 @@ export class Service {
         device.serialNumber.toUpperCase() === normalized &&
         (actor
           ? device.orgId === actor.orgId && device.hospitalId === actor.hospitalId
-          : device.id === "device_demo" && device.orgId === "org_demo"),
+          : device.orgId === demoHospital.orgId &&
+            device.hospitalId === demoHospital.hospitalId &&
+            demoEquipment.some(
+              (example) => example.id === device.id && example.serialNumber === normalized,
+            )),
     );
     ensure(
       matches.length === 1,

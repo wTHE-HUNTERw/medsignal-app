@@ -14,6 +14,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { encode } from "@/lib/api";
+import { demoEquipment } from "@/lib/medservice/demo-equipment";
 import heroUltrasound from "@/assets/hero-ultrasound.png.asset.json";
 import heroLab from "@/assets/hero-biomed-lab.png.asset.json";
 import ultrago from "@/assets/device-ultrago-200.png.asset.json";
@@ -22,8 +23,8 @@ import ventilator from "@/assets/device-ventilator.png.asset.json";
 
 type LookupMode = "serial" | "qr";
 
-const demoQrPath = "/r/demo-ultrago-200-ug2-001847";
-const demoSerial = "UG2-001847";
+const demoQrPath = "/r/" + demoEquipment[0].qrToken;
+const demoSerial = demoEquipment[0].serialNumber;
 
 const slides = [
   {
@@ -86,28 +87,11 @@ const workflowSteps = [
   },
 ];
 
-const equipment = [
-  {
-    name: "UltraGo 200",
-    label: "Ultrasonido portátil",
-    area: "Ingeniería biomédica",
-    image: ultrago.url,
-    serial: demoSerial,
-    qrPath: demoQrPath,
-  },
-  {
-    name: "Monitor multiparámetro V12",
-    label: "Monitor de signos vitales",
-    area: "UCI y urgencias · Referencia",
-    image: monitor.url,
-  },
-  {
-    name: "RespiraPro S4",
-    label: "Ventilador mecánico",
-    area: "Soporte ventilatorio · Referencia",
-    image: ventilator.url,
-  },
-];
+const demoImages = {
+  ULTRASOUND: ultrago.url,
+  PATIENT_MONITOR: monitor.url,
+  VENTILATOR: ventilator.url,
+};
 
 export function HomeShowcase({
   onNavigate,
@@ -414,11 +398,7 @@ export function HomeShowcase({
                 maxLength={512}
                 required
                 placeholder={
-                  lookupMode === "qr"
-                    ? "/r/demo-ultrago-200-ug2-001847"
-                    : demo
-                      ? demoSerial
-                      : "Número de serie"
+                  lookupMode === "qr" ? demoQrPath : demo ? demoSerial : "Número de serie"
                 }
               />
               <p id={errorId} className="field-error" data-visible={showError ? "true" : "false"}>
@@ -573,23 +553,22 @@ export function HomeShowcase({
                 id="equipment-heading"
                 className="font-display text-4xl leading-tight font-bold text-brand-navy"
               >
-                Equipos de referencia
+                Equipos de demostración
               </h2>
               <p className="mt-2 text-base text-slate-600">
-                El equipo UltraGo 200 está habilitado para pruebas interactivas; los demás sirven
-                como referencia visual del catálogo.
+                Abre el formulario de un equipo por número de serie o enlace QR.
               </p>
             </div>
           </div>
 
           <div className="mt-6 grid gap-6 md:grid-cols-3">
-            {equipment.map((item) => (
+            {demoEquipment.map((item) => (
               <article
                 className="home-card flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white"
-                key={item.name}
+                key={item.id}
               >
                 <img
-                  src={item.image}
+                  src={demoImages[item.category]}
                   alt={item.label}
                   width={600}
                   height={450}
@@ -597,14 +576,8 @@ export function HomeShowcase({
                   className="aspect-[4/3] w-full bg-surface-studio object-contain p-4"
                 />
                 <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                      item.serial
-                        ? "bg-brand-cobalt/10 text-brand-cobalt"
-                        : "bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    {item.serial ? "Interactivo en demo" : "Referencia visual"}
+                  <span className="rounded-full bg-brand-cobalt/10 px-2.5 py-0.5 text-xs font-semibold text-brand-cobalt">
+                    Interactivo en demo
                   </span>
                 </div>
                 <div className="px-5 pt-2.5">
@@ -612,31 +585,29 @@ export function HomeShowcase({
                   <p className="mt-1 text-sm text-slate-600">{item.label}</p>
                 </div>
                 <footer className="mt-auto border-t border-slate-100 px-5 py-4">
-                  {item.serial && item.qrPath ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-slate-600">
-                        {item.serial}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <button
-                          type="button"
-                          className="text-link text-sm"
-                          onClick={() => onNavigate(`/serie/${item.serial}`)}
-                        >
-                          Abrir equipo demo
-                        </button>
-                        <button
-                          type="button"
-                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-brand-navy transition-colors hover:bg-slate-100"
-                          onClick={() => onNavigate(item.qrPath)}
-                        >
-                          <QrCode size={13} aria-hidden="true" /> QR
-                        </button>
-                      </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-semibold text-slate-600">
+                      {item.serialNumber}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        className="text-link text-sm"
+                        aria-label={"Reportar " + item.name + " por serie"}
+                        onClick={() => onNavigate("/serie/" + encode(item.serialNumber))}
+                      >
+                        Reportar por serie
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-brand-navy transition-colors hover:bg-slate-100"
+                        aria-label={"Abrir QR de " + item.name}
+                        onClick={() => onNavigate("/r/" + encode(item.qrToken))}
+                      >
+                        <QrCode size={13} aria-hidden="true" /> QR
+                      </button>
                     </div>
-                  ) : (
-                    <p className="text-xs font-medium text-slate-500">{item.area}</p>
-                  )}
+                  </div>
                 </footer>
               </article>
             ))}
