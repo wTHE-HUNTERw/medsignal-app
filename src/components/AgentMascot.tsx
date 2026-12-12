@@ -410,6 +410,7 @@ export function AgentClipAvatar({
   const pose = useRef<ClipPose>({ mood, gaze, tilt, travel, animated });
   const scene = useRef<{ update: () => void; dispose: () => void } | undefined>(undefined);
   const [ready, setReady] = useState(false);
+  const [webglAvailable, setWebglAvailable] = useState(false);
 
   useEffect(() => {
     pose.current = { mood, gaze, tilt, travel, animated };
@@ -419,6 +420,7 @@ export function AgentClipAvatar({
   useEffect(() => {
     // Keep the initial illustration while the geometry loads or when WebGL is unavailable.
     if (typeof WebGL2RenderingContext === "undefined") return;
+    setWebglAvailable(true);
     let active = true;
     void import("./clipScene").then(({ mountClipScene }) => {
       if (active && canvas.current) scene.current = mountClipScene(canvas.current, () => pose.current, setReady);
@@ -431,35 +433,40 @@ export function AgentClipAvatar({
   }, []);
 
   return (
-    <div className={`relative inline-flex shrink-0 ${className}`} role={decorative ? undefined : "img"}
-      aria-label={decorative ? undefined : "Mascota clip guía de MedService"}
-      aria-hidden={decorative ? true : undefined}>
-      <div aria-hidden="true" className={ready ? "invisible" : undefined}>
-        <ClipIllustration size={size} mood={mood} gaze={gaze} />
+    <div
+      className={`mascot-stage relative inline-flex shrink-0 items-center justify-center ${className}`}
+      style={{ width: Math.round(size * 0.8), height: size }}
+    >
+      <div className={ready ? "mascot-3d-fallback sr-only" : "mascot-3d-fallback relative z-10"}>
+        <AgentClipAvatarFallback
+          size={size}
+          mood={mood}
+          gaze={gaze}
+          tilt={tilt}
+          animated={animated && !ready}
+          decorative={decorative}
+        />
       </div>
-      <canvas ref={canvas} aria-hidden="true" data-renderer={ready ? "webgl" : undefined}
-        className="pointer-events-none absolute inset-0 size-full" />
+      {webglAvailable && (
+        <canvas
+          ref={canvas}
+          aria-hidden="true"
+          data-renderer={ready ? "webgl" : undefined}
+          className="pointer-events-none absolute inset-0 size-full"
+        />
+      )}
     </div>
   );
 }
 
-function ClipIllustration({
+function AgentClipAvatarFallback({
   size = 84,
   mood = "idle",
   gaze = { x: 0, y: 0 },
   tilt = { rx: 0, ry: 0 },
   animated = false,
   decorative = true,
-  className = "",
-}: {
-  size?: number;
-  mood?: MascotMood;
-  gaze?: { x: number; y: number };
-  tilt?: { rx: number; ry: number };
-  animated?: boolean;
-  decorative?: boolean;
-  className?: string;
-}) {
+}: Omit<ClipAvatarProps, "className" | "travel">) {
   const uid = useId().replace(/:/g, "");
   const metalOuterId = `clip3d-outer-${uid}`;
   const metalInnerId = `clip3d-inner-${uid}`;
@@ -499,7 +506,7 @@ function ClipIllustration({
   const width = Math.round(size * 0.8);
 
   return (
-    <div className={`mascot-stage inline-flex shrink-0 items-center justify-center ${className}`}>
+    <div className="mascot-stage inline-flex shrink-0 items-center justify-center">
       <div
         className="mascot-3d-body"
         style={
@@ -515,6 +522,8 @@ function ClipIllustration({
           height={size}
           viewBox="0 0 96 120"
           fill="none"
+          shapeRendering="geometricPrecision"
+          className={`mascot-3d-model${animated ? " mascot-orbit-anim" : ""}`}
           aria-hidden={decorative ? "true" : undefined}
           role={decorative ? undefined : "img"}
         >
@@ -579,7 +588,47 @@ function ClipIllustration({
             className={animated ? "mascot-shadow-anim" : undefined}
           />
 
-          {/* Pure 3D Volumetric Clippy Character */}
+          <g
+            data-depth-layer="clip-extrusion"
+            transform="translate(3.6 2.8)"
+            opacity="0.82"
+          >
+            <path
+              d={innerBackWire}
+              stroke="#0B1220"
+              strokeWidth="10.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d={outerFrontWire}
+              stroke="#0B1220"
+              strokeWidth="11.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+          <g
+            data-depth-layer="clip-side"
+            transform="translate(1.8 1.4)"
+            opacity="0.88"
+          >
+            <path
+              d={innerBackWire}
+              stroke="#334155"
+              strokeWidth="10.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d={outerFrontWire}
+              stroke="#334155"
+              strokeWidth="11.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
+
           <g className={animated ? "mascot-float-anim" : undefined}>
             {/* Inner/back loop */}
             <path
