@@ -94,9 +94,9 @@ describe('Conversación de servicio', () => {
     expect(item.runs.at(-1)?.model).toBe('gemini-3.5-flash-lite');
   });
 
-  it('detiene las preguntas, responde al seguimiento y conserva P1 sin consultar a Gemini', async () => {
+  it('consulta a Gemini para seguir un incidente sin liberar el bloqueo de seguridad', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test');
-    const fetcher = vi.fn();
+    const fetcher = vi.fn(async () => Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ intent: 'STATUS', question: 'COORDINATION' }) }] } }] }));
     vi.stubGlobal('fetch', fetcher);
     const { item, send } = await report('Exploto y nos morimos todos');
     expect(item.messages.at(-1)?.content).toMatch(/posible explosión.*911/);
@@ -104,9 +104,24 @@ describe('Conversación de servicio', () => {
     await send('Si');
     expect(item.priority).toBe('P1');
     expect(item.status).toBe('SAFETY_ESCALATED');
-    expect(item.messages.at(-1)?.content).toMatch(/Registré tu mensaje.*P1/);
-    expect(item.messages.at(-1)?.content).not.toMatch(/desconect|falla parcial|¿/i);
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(item.messages.at(-1)?.content).toContain('no confirma que un técnico');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(String(fetcher.mock.calls[0])).not.toContain('undefined');
+    await send('El equipo explotó, ¿ya viene alguien?');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(item.messages.at(-1)?.content).not.toContain('posible explosión');
+  });
+
+  it('interpreta riesgo radiológico en seguimiento sin inventar instrucciones técnicas', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test');
+    vi.stubGlobal('fetch', async () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ intent: 'RADIOLOGICAL', question: 'RADIOLOGICAL' }) }] } }] }));
+    const { item, send } = await report('El equipo explotó');
+    await send('Además creemos que es radioactivo, ¿qué hacemos?');
+    expect(item.messages.at(-1)?.content).toContain('protección radiológica');
+    expect(item.messages.at(-1)?.content).toContain('alarma, una etiqueta');
+    expect(item.status).toBe('SAFETY_ESCALATED');
+    expect(item.priority).toBe('P1');
+    expect(item.order).toBeUndefined();
   });
 
   it('prioriza peligro nuevo y distingue negaciones locales', async () => {
@@ -148,5 +163,15 @@ describe('Conversación de servicio', () => {
     expect(item.priority).toBe('P3');
     expect(item.assessment?.aiSummary?.source).toBe('GEMINI');
     expect(item.messages.at(-1)?.content).toContain('falla parcial');
+  });
+
+  it('escala peligros no cubiertos por palabras clave usando el Gemini existente', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test');
+    const text = JSON.stringify({ summary: 'Posible riesgo radiológico reportado', symptoms: [], facts: ['El detector señala radiación fuera del blindaje'], impact: 'UNKNOWN', backup: 'UNKNOWN', danger: 'OTHER_RISK' });
+    vi.stubGlobal('fetch', async () => Response.json({ candidates: [{ content: { parts: [{ text }] } }] }));
+    const { item } = await report('El detector señala radiación fuera del blindaje');
+    expect(item.priority).toBe('P1');
+    expect(item.status).toBe('SAFETY_ESCALATED');
+    expect(item.order).toBeUndefined();
   });
 });

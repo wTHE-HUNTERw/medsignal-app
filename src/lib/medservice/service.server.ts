@@ -9,6 +9,7 @@ import {
   type Device, type Priority, type Role, type ServiceCase, type WorkOrder,
 } from './domain';
 import { Store } from './store.server';
+import { safetyFollowUp } from './gemini.server';
 
 export type Access = { actor?: Actor; caseToken?: string };
 type Command = { key?: string; name: string; body?: unknown };
@@ -226,20 +227,35 @@ export class Service {
     const result = await this.command(id, access, ['HOSPITAL'], { name: 'message',
       body: report.withheld ? report : content, key }, (item, actor) => {
       ensure(!terminal(item), 409, 'CASE_TERMINAL', 'El caso ya terminó.');
+      const wasHeld = hold(item);
+      const knownSignals = new Set(item.safetySignals?.map(s => s.code));
       item.messages.push({ id: randomUUID(), at: now(), content: report.content, author: 'HOSPITAL' });
       item.revision++;
       event(item, 'REPORT_UPDATED', actor, {}, true);
       // Revisit older reports missed by previous rules, without reopening cleared incidents.
       const signals = report.signals.length || hold(item) || item.safetyCleared ? report.signals
         : safetySignals(item.messages.filter(m => m.author === 'HOSPITAL').map(m => m.content));
-      this.onNewEvidence(item, actor, signals);
-      if (!signals.length && hold(item)) safetyReply(item, true);
-      else if (!signals.length && !item.analysisPending && item.status !== 'DRAFT') {
+      const newHazard = signals.some(s => !knownSignals.has(s.code));
+      if (!wasHeld || newHazard) this.onNewEvidence(item, actor, signals);
+      if (!signals.length && !hold(item) && !item.analysisPending && item.status !== 'DRAFT') {
         agentReply(item, 'Añadí tu mensaje al caso para que el equipo de servicio lo tenga en cuenta.');
       }
-      return { id: item.id, status: item.status, orgId: item.orgId };
+      return { id: item.id, status: item.status, orgId: item.orgId, revision: item.revision, followUp: wasHeld && !newHazard };
     });
     if (result.status === 'INTAKE') this.enqueue(id, result.orgId);
+    if (result.followUp) {
+      const snapshot = await this.store.get(id, result.orgId);
+      const completed = () => snapshot.timeline.some(e => e.type === 'SAFETY_CONVERSATION' && e.data?.['revision'] === result.revision);
+      if (snapshot.revision === result.revision && hold(snapshot) && !completed()) {
+        // Network work stays outside optimistic transaction retries. Stale replies never overwrite new evidence.
+        const reply = await safetyFollowUp(snapshot.messages);
+        await this.store.mutate(id, result.orgId, item => {
+          if (item.revision !== result.revision || !hold(item) || item.timeline.some(e => e.type === 'SAFETY_CONVERSATION' && e.data?.['revision'] === result.revision)) return;
+          agentReply(item, reply.content);
+          event(item, 'SAFETY_CONVERSATION', 'SYSTEM', { revision: result.revision, source: reply.source }, true);
+        });
+      }
+    }
     return { id, status: result.status };
   }
 
