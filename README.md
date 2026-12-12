@@ -20,8 +20,8 @@ Este es el repositorio privado que sincroniza el proyecto de Lovable en ambos se
 El proyecto utiliza React, TanStack Start y TypeScript. Para instalar y probar con Node.js 24 y npm, ejecuta lo siguiente.
 
 ```sh
-git clone https://github.com/wTHE-HUNTERw/bright-start-project-collective.git
-cd bright-start-project-collective
+git clone https://github.com/wTHE-HUNTERw/medsignal-app.git
+cd medsignal-app
 npm install --legacy-peer-deps --no-package-lock
 npm test
 npm run build
