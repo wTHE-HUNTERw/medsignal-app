@@ -5,6 +5,7 @@ import { demoCatalog } from "@/lib/medservice/config.server";
 import { safetySignals, type ServiceCase } from "@/lib/medservice/domain";
 import { Service } from "@/lib/medservice/service.server";
 import type { Store } from "@/lib/medservice/store.server";
+import { resolutionActions } from "@/lib/resolution-actions";
 
 async function report(description: string) {
   let stored: ServiceCase;
@@ -37,7 +38,7 @@ async function report(description: string) {
     await service.message(id, { caseToken }, text, key);
     await service.drain();
   };
-  return { item: store.get(), send };
+  return { item: store.get(), send, service, id };
 }
 
 afterEach(() => {
@@ -46,6 +47,57 @@ afterEach(() => {
 });
 
 describe("Conversación de servicio", () => {
+  it("no confunde una explicación clara con reparación ni permite cierre sin conformidad", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const { item, send, service, id } = await report("El equipo no funciona. Sin respaldo.");
+    await expect(send(resolutionActions.satisfied)).rejects.toMatchObject({
+      code: "RESOLUTION_NOT_READY",
+    });
+    await expect(
+      service.close(id, { actor: { id: "coord", role: "COORDINATOR", orgId: "org_demo" } }),
+    ).rejects.toMatchObject({ code: "CUSTOMER_CONFIRMATION_REQUIRED" });
+    expect(item.status).not.toBe("CLOSED");
+  });
+
+  it("guarda conformidad y reporte remoto, pero conserva la validación humana de cierre", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const { item, send } = await report("El equipo no funciona. Sin respaldo.");
+    item.timeline.push({
+      seq: item.timeline.length + 1,
+      at: new Date().toISOString(),
+      type: "EQUIPMENT_GUIDANCE",
+      status: item.status,
+      actorType: "SYSTEM",
+      actorId: "system",
+      public: true,
+      data: { source: "MANUAL" },
+    });
+    await send(resolutionActions.satisfied);
+    expect(item.status).toBe("RESOLUTION_REVIEW");
+    expect(item.customerSatisfiedAt).toBeTruthy();
+    expect(item.remoteResolution?.report).toContain(item.ref);
+    expect(item.order).toBeUndefined();
+    expect(item.approvals.findLast((approval) => approval.action === "CLOSE")?.status).toBe(
+      "PENDING",
+    );
+    await send(resolutionActions.maintenance);
+    expect(item.customerSatisfiedAt).toBeUndefined();
+    expect(item.status).not.toBe("CLOSED");
+    expect(item.order?.status).toBe("DRAFT");
+    expect(item.order?.instructions).toContain("Reportes, orientación y resultado");
+  });
+
+  it("conserva una visita ya agendada cuando falla la solución remota", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const { item, send } = await report("El equipo no funciona. Sin respaldo.");
+    item.status = "SCHEDULED";
+    item.order!.status = "SCHEDULED";
+    const orderId = item.order!.id;
+    await send(resolutionActions.maintenance);
+    expect(item.order?.id).toBe(orderId);
+    expect(item.status).toBe("SCHEDULED");
+    expect(item.messages.at(-1)?.content).toContain("conservé la visita");
+  });
   it("orienta la primera pregunta al síntoma y omite preguntas con respuesta conocida", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     const noise = await report("Hace ruido al arrancar.");
@@ -114,17 +166,34 @@ describe("Conversación de servicio", () => {
     expect(item.order).toBeDefined();
   });
 
-  it("deriva respuesta ambigua a coordinación sin crear una orden incompleta", async () => {
+  it("aclara una respuesta ambigua antes de derivar a coordinación", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     const { item, send } = await report("El equipo no funciona.");
     expect(item.question).toContain("otro equipo");
     await send("No sé");
+    expect(item.status).toBe("NEEDS_INFORMATION");
+    expect(item.question).toContain("responsable del área");
+    await send("No lo sabemos");
     expect(item.status).toBe("NEEDS_REVIEW");
     expect(item.order).toBeUndefined();
     expect(item.intake?.missingFields).toContain("backupAvailable");
     expect(item.messages.at(-1)?.content).toContain("Aún faltan datos");
   });
 
+  it("continúa orientando cuando el hospital responde que no detecta nada", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const { item, send } = await report("Necesito ayuda");
+    await send("pues no detecta nada");
+    expect(item.status).toBe("NEEDS_INFORMATION");
+    expect(item.question).toContain("qué debería hacer o detectar");
+    expect(item.order).toBeUndefined();
+    await send("No podemos usar el equipo");
+    expect(item.intake?.operationalImpact).toBe("UNAVAILABLE");
+    expect(item.question).toContain("otro equipo");
+    await send("No");
+    expect(item.intake?.backupAvailable).toBe(false);
+    expect(item.order).toBeDefined();
+  });
   it("incluye la skill operativa en la solicitud al proveedor existente", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test");
     const fetcher = vi.fn(async () =>
