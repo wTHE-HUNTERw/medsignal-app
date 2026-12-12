@@ -261,7 +261,11 @@ export function CaseActions({
     ["NEEDS_REVIEW", "APPROVED"].includes(data.status) && data.priority && coordinator && !held;
 
   return (
-    <aside className="min-w-0 space-y-6" aria-label="Acciones del expediente">
+    <aside
+      data-guide="case-actions"
+      className="min-w-0 space-y-6"
+      aria-label="Acciones del expediente"
+    >
       {(order || scheduling) && (
         <Panel
           title="Orden de trabajo"

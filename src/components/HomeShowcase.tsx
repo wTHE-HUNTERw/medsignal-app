@@ -329,7 +329,10 @@ export function HomeShowcase({
         className="relative z-10 -mt-8 px-4 sm:px-6 lg:px-8"
         aria-labelledby="quick-lookup-heading"
       >
-        <div className="mx-auto max-w-7xl rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-900/8 sm:p-7">
+        <div
+          data-guide="home-lookup"
+          className="mx-auto max-w-7xl rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-900/8 sm:p-7"
+        >
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
               <h2
@@ -468,7 +471,10 @@ export function HomeShowcase({
         </div>
 
         <div className="mt-6 grid gap-6 md:grid-cols-2">
-          <article className="home-card flex flex-col rounded-2xl border border-slate-200 bg-white p-6">
+          <article
+            data-guide="home-hospital-card"
+            className="home-card flex flex-col rounded-2xl border border-slate-200 bg-white p-6"
+          >
             <div className="flex items-center gap-3">
               <span className="grid size-11 place-items-center rounded-xl bg-brand-cobalt/10 text-brand-cobalt">
                 <Building2 size={22} aria-hidden="true" />
@@ -492,7 +498,10 @@ export function HomeShowcase({
             </footer>
           </article>
 
-          <article className="home-card flex flex-col rounded-2xl border border-slate-200 bg-white p-6">
+          <article
+            data-guide="home-panel-card"
+            className="home-card flex flex-col rounded-2xl border border-slate-200 bg-white p-6"
+          >
             <div className="flex items-center gap-3">
               <span className="grid size-11 place-items-center rounded-xl bg-slate-900/8 text-brand-navy">
                 <Wrench size={22} aria-hidden="true" />

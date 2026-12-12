@@ -141,7 +141,7 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
             subtitle="Localiza el activo biomédico por número de serie o etiqueta QR para iniciar un reporte."
           >
             <form className="space-y-4" onSubmit={identify}>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5" data-guide="identify-method">
                 <label htmlFor={methodId} className="field-label">
                   Método de búsqueda
                 </label>
@@ -157,7 +157,7 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5" data-guide="identify-input">
                 <label htmlFor={identifierId} className="field-label">
                   {kind === "qr" ? "Código o enlace QR" : "Número de serie"}
                 </label>
@@ -180,7 +180,7 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
                 />
               </div>
 
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-3" data-guide="identify-submit">
                 <button className="action" type="submit">
                   Buscar equipo <ArrowRight size={17} aria-hidden="true" />
                 </button>
@@ -225,6 +225,7 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
         </div>
 
         <Panel
+          dataGuide="identify-tracked"
           title="Mis reportes"
           subtitle="Casos abiertos en esta pestaña o consulta directa con ID."
           badge={
@@ -462,7 +463,7 @@ export function Report({
             <form className="space-y-5" onSubmit={report}>
               <AssistantLimitationsNotice variant="report" />
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5" data-guide="report-description">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <label htmlFor={descId} className="field-label">
                     ¿Qué ocurrió?
@@ -487,7 +488,9 @@ export function Report({
                 />
               </div>
 
-              <PhotoField onChange={setPhoto} onConfirm={confirm} />
+              <div data-guide="report-photo">
+                <PhotoField onChange={setPhoto} onConfirm={confirm} />
+              </div>
 
               <Feedback
                 message="Evita incluir datos de pacientes (nombres, expedientes o CURP). Si hubo humo, calor inesperado o chispas, indícalo en el texto y activa el protocolo de emergencia."
@@ -496,6 +499,7 @@ export function Report({
               <Feedback message={failure} />
 
               <button
+                data-guide="report-submit"
                 type="submit"
                 className="action"
                 disabled={busy || (!description.trim() && !photo) || Boolean(photo && !confirmed)}
@@ -507,6 +511,7 @@ export function Report({
 
           <div className="space-y-6">
             <Panel
+              dataGuide="report-device"
               title="Equipo identificado"
               subtitle="Verifica que modelo y serie correspondan al equipo físico."
             >
@@ -663,7 +668,7 @@ export function Tracking({
       {loading && <Loading label="Cargando información del reporte…" />}
       {data && (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-guide="tracking-summary">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
               <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
                 Estado y prioridad
@@ -845,6 +850,7 @@ export function Tracking({
               </Panel>
 
               <Panel
+                dataGuide="tracking-chat"
                 title="Conversación"
                 subtitle="Historial entre el personal del hospital, el agente de triaje y coordinación."
                 badge={
@@ -974,7 +980,10 @@ export function Tracking({
               )}
 
               {savedToken && (
-                <details className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <details
+                  data-guide="tracking-details"
+                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                >
                   <summary className="cursor-pointer font-semibold text-brand-navy">
                     Datos de seguimiento
                   </summary>
