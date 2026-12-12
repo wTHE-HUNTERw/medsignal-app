@@ -1,6 +1,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AgentActivity } from "@/components/AgentActivity";
 import { AgentMascotHelper } from "@/components/AgentMascot";
 import { AssistantLimitationsNotice, MessageList } from "@/components/Workspace";
 import { Identify } from "@/views/Hospital";
@@ -93,8 +94,7 @@ describe("Hospital and Coordination portals", () => {
     expect(rootEl.textContent).not.toMatch(/chatbot/i);
   });
 
-  it("opens, runs step-by-step guided tour with spotlight, advances steps, and dismisses cleanly", () => {
-    window.sessionStorage.setItem("medservice.mascot.dismissed", "1");
+  it("automatically starts guided tour on desktop, advances steps, pauses to tips, and dismisses cleanly", () => {
     const onNavigate = vi.fn();
     const rootEl = mount(
       <div>
@@ -112,33 +112,9 @@ describe("Hospital and Coordination portals", () => {
     expect(toggleBtn).not.toBeNull();
     expect(toggleBtn?.className).toContain("bg-transparent");
     expect(toggleBtn?.querySelector("svg")).not.toBeNull();
-    expect(rootEl).not.toHaveTextContent(/alcance del agente automatizado/i);
-
-    act(() => {
-      toggleBtn?.click();
-    });
-    expect(rootEl).toHaveTextContent(/alcance del agente automatizado/i);
-    expect(rootEl.textContent).not.toMatch(/chatbot/i);
-
-    const nextTipBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
-      /siguiente consejo/i.test(el.textContent || ""),
-    );
-    expect(nextTipBtn).toBeDefined();
-    act(() => {
-      nextTipBtn?.click();
-    });
-    expect(rootEl).toHaveTextContent(/4 datos que agilizan el triaje/i);
-
-    const tourBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
-      /guiarme paso a paso/i.test(el.textContent || ""),
-    );
-    expect(tourBtn).toBeDefined();
-    act(() => {
-      tourBtn?.click();
-    });
-
     expect(rootEl).toHaveTextContent(/paso 1 de 2/i);
     expect(rootEl.querySelector(".guide-spotlight")).not.toBeNull();
+    expect(rootEl.textContent).not.toMatch(/chatbot/i);
 
     const nextStepBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
       /^siguiente$/i.test((el.textContent || "").trim()),
@@ -149,6 +125,25 @@ describe("Hospital and Coordination portals", () => {
     });
     expect(rootEl).toHaveTextContent(/paso 2 de 2/i);
 
+    const pauseBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
+      /pausar guía/i.test(el.textContent || ""),
+    );
+    expect(pauseBtn).toBeDefined();
+    act(() => {
+      pauseBtn?.click();
+    });
+    expect(rootEl.querySelector(".guide-spotlight")).toBeNull();
+    expect(rootEl).toHaveTextContent(/alcance del agente automatizado/i);
+
+    const nextTipBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
+      /siguiente consejo/i.test(el.textContent || ""),
+    );
+    expect(nextTipBtn).toBeDefined();
+    act(() => {
+      nextTipBtn?.click();
+    });
+    expect(rootEl).toHaveTextContent(/4 datos que agilizan el triaje/i);
+
     const closeBtn = rootEl.querySelector<HTMLButtonElement>(
       "button[aria-label='Cerrar asistente guía']",
     );
@@ -156,8 +151,38 @@ describe("Hospital and Coordination portals", () => {
     act(() => {
       closeBtn?.click();
     });
-    expect(rootEl.querySelector(".guide-spotlight")).toBeNull();
-    expect(rootEl).not.toHaveTextContent(/paso 2 de 2/i);
+    expect(rootEl).not.toHaveTextContent(/4 datos que agilizan el triaje/i);
+  });
+
+  it("reacts to live AgentActivity status and focuses the reply field when information is requested", () => {
+    const rootEl = mount(
+      <div>
+        <AgentActivity
+          activity={{
+            status: "WAITING_FOR_INFORMATION",
+            runId: "11111111-1111-4111-8111-111111111111",
+            steps: [],
+          }}
+        />
+        <div data-guide="tracking-chat">
+          <textarea aria-label="Respuesta" />
+        </div>
+        <AgentMascotHelper
+          path="/casos/11111111-1111-4111-8111-111111111111"
+          onNavigate={vi.fn()}
+        />
+      </div>,
+    );
+
+    expect(rootEl).toHaveTextContent(/el agente necesita un dato tuyo/i);
+    const focusBtn = Array.from(rootEl.querySelectorAll("button")).find((el) =>
+      /responder ahora/i.test(el.textContent || ""),
+    );
+    expect(focusBtn).toBeDefined();
+    act(() => {
+      focusBtn?.click();
+    });
+    expect(document.activeElement).toBe(rootEl.querySelector("textarea"));
   });
 
   it("renders demo role cards in SignIn and authenticates when a demo profile is clicked", async () => {

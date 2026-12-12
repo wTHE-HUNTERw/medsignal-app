@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -41,6 +42,8 @@ type RectBox = {
   width: number;
   height: number;
 };
+
+type DockSide = "right" | "left" | "bottom" | "top" | "docked";
 
 const guideCatalog: { match: (path: string) => boolean; steps: GuideStep[] }[] = [
   {
@@ -144,15 +147,21 @@ const guideCatalog: { match: (path: string) => boolean; steps: GuideStep[] }[] =
         mood: "guiding",
       },
       {
+        target: "agent-activity",
+        title: "2. Sigue la actividad real del agente",
+        body: "Aquí ves qué herramientas consultó el agente (catálogo, historial y borradores) y en qué punto espera validación humana.",
+        mood: "guiding",
+      },
+      {
         target: "tracking-chat",
-        title: "2. Responde preguntas de seguimiento",
+        title: "3. Responde preguntas de seguimiento",
         body: "Distingue los mensajes del Agente automatizado (apoyo de triaje) y de Coordinación (humano) antes de enviar más detalles.",
         mood: "alert",
         focusLabel: "Responder en chat",
       },
       {
         target: "tracking-details",
-        title: "3. Conserva tu código de acceso",
+        title: "4. Conserva tu código de acceso",
         body: "Despliega esta sección si necesitas copiar el ID del caso y tu código de seguimiento para abrirlo después.",
         mood: "idle",
         focusLabel: "Ver datos de seguimiento",
@@ -177,20 +186,26 @@ const guideCatalog: { match: (path: string) => boolean; steps: GuideStep[] }[] =
         focusLabel: "Ir a filtros",
       },
       {
+        target: "agent-activity",
+        title: "3. Actividad real del agente",
+        body: "Comprueba si el agente sigue ejecutándose, si espera un dato del hospital o si dejó una propuesta lista para aprobar.",
+        mood: "guiding",
+      },
+      {
         target: "case-intake",
-        title: "3. Revisa triaje e información faltante",
+        title: "4. Revisa triaje e información faltante",
         body: "Aquí ves el impacto operativo, si hay equipo de respaldo y qué campos aún faltan por confirmar con el hospital.",
         mood: "guiding",
       },
       {
         target: "case-analysis",
-        title: "4. Valida hipótesis y análisis del agente",
+        title: "5. Valida hipótesis y análisis del agente",
         body: "Contrasta el resumen automatizado, las hipótesis técnicas y las señales de seguridad antes de aprobar acciones.",
         mood: "alert",
       },
       {
         target: "case-actions",
-        title: "5. Ejecuta órdenes, aprobaciones y cierre",
+        title: "6. Ejecuta órdenes, aprobaciones y cierre",
         body: "Desde este panel lateral preparas la orden de trabajo, apruebas propuestas, ajustas prioridad o registras revisión P1.",
         mood: "success",
         focusLabel: "Ir a acciones",
@@ -287,6 +302,84 @@ function resolveGuideSteps(path: string): GuideStep[] {
   return entry.steps.filter(
     (step) => document.querySelector(`[data-guide="${step.target}"]`) !== null,
   );
+}
+
+function readAgentStatus(): string | null {
+  if (typeof document === "undefined") return null;
+  return (
+    document.querySelector('[data-guide="agent-activity"]')?.getAttribute("data-agent-status") ??
+    null
+  );
+}
+
+function liveGuidanceForAgentStatus(
+  status: string | null,
+  path: string,
+): { target: string; title: string; body: string; mood: MascotMood; focusLabel?: string } | null {
+  if (!status || status === "IDLE") return null;
+  const isPanel = path.startsWith("/panel");
+  switch (status) {
+    case "RUNNING":
+      return {
+        target: "agent-activity",
+        title: "Agente ejecutando herramientas",
+        body: "El agente automatizado consulta catálogo, historial y borradores en este momento. Esta vista se actualiza automáticamente.",
+        mood: "guiding",
+      };
+    case "WAITING_FOR_INFORMATION":
+      return {
+        target: "tracking-chat",
+        title: "El agente necesita un dato tuyo",
+        body: "Responde la pregunta pendiente en la conversación para que el agente retome la preparación del servicio.",
+        mood: "guiding",
+        focusLabel: "Responder ahora",
+      };
+    case "SAFETY_BLOCKED":
+      return {
+        target: "agent-activity",
+        title: "Atención: bloqueo de seguridad P1",
+        body: "El caso está escalado por seguridad. Solo personal autorizado puede continuar; ante emergencia activa el protocolo local y marca al 911.",
+        mood: "alert",
+      };
+    case "WAITING_FOR_APPROVAL":
+      return isPanel
+        ? {
+            target: "case-actions",
+            title: "Propuesta lista para aprobar",
+            body: "El agente preparó un borrador de servicio. Revisa y aprueba o rechaza la solicitud desde el panel de acciones.",
+            mood: "guiding",
+            focusLabel: "Revisar aprobación",
+          }
+        : {
+            target: "agent-activity",
+            title: "Propuesta esperando aprobación humana",
+            body: "El borrador ya está guardado. Coordinación debe aprobar antes de confirmar la visita técnica.",
+            mood: "guiding",
+          };
+    case "WAITING_FOR_REVIEW":
+      return {
+        target: "agent-activity",
+        title: "Requiere revisión de coordinación",
+        body: "No se ejecutarán acciones externas mientras coordinación revisa el caso.",
+        mood: "alert",
+      };
+    case "FAILED":
+      return {
+        target: "agent-activity",
+        title: "Ejecución incompleta del agente",
+        body: "Tu reporte sigue guardado de forma segura. Coordinación debe revisar el error o reintentar el análisis.",
+        mood: "alert",
+      };
+    case "COMPLETE":
+      return {
+        target: "agent-activity",
+        title: "Preparación completada",
+        body: "El agente terminó las consultas. Revisa el estado del servicio o confirma la recepción cuando concluya la visita.",
+        mood: "success",
+      };
+    default:
+      return null;
+  }
 }
 
 export function AgentClipAvatar({
@@ -586,14 +679,19 @@ export function AgentMascotHelper({
   const [tipState, setTipState] = useState({ path, index: 0 });
   const [tourState, setTourState] = useState({ path, index: 0 });
   const [availableSteps, setAvailableSteps] = useState<GuideStep[]>([]);
+  const [agentStatus, setAgentStatus] = useState<string | null>(null);
+  const [dockedCoords, setDockedCoords] = useState<{ x: number; y: number } | null>(null);
   const [customCoords, setCustomCoords] = useState<{ x: number; y: number } | null>(null);
   const [guidedCoords, setGuidedCoords] = useState<{ x: number; y: number } | null>(null);
+  const [dockSide, setDockSide] = useState<DockSide>("docked");
   const [spotlightRect, setSpotlightRect] = useState<RectBox | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [gaze, setGaze] = useState({ x: 0, y: 0 });
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
   const containerRef = useRef<HTMLElement>(null);
+  const pausedPathRef = useRef<string | null>(null);
+  const lastReactedAgentRef = useRef<string | null>(null);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -613,15 +711,36 @@ export function AgentMascotHelper({
     tourState.path === path && availableSteps.length > 0
       ? tourState.index % availableSteps.length
       : 0;
-  const activeGuideStep =
+  const baseGuideStep =
     tourActive && availableSteps.length > 0 ? (availableSteps[tourIndex] ?? null) : null;
+  const liveGuide = useMemo(
+    () => liveGuidanceForAgentStatus(agentStatus, path),
+    [agentStatus, path],
+  );
+  const activeGuideStep = useMemo(
+    () =>
+      baseGuideStep && liveGuide && baseGuideStep.target === liveGuide.target
+        ? { ...baseGuideStep, ...liveGuide }
+        : baseGuideStep,
+    [baseGuideStep, liveGuide],
+  );
 
   const refreshSteps = useCallback(() => {
-    setAvailableSteps(resolveGuideSteps(path));
+    const nextSteps = resolveGuideSteps(path);
+    setAvailableSteps((prev) =>
+      prev.length === nextSteps.length &&
+      prev.every((item, i) => item.target === nextSteps[i]?.target)
+        ? prev
+        : nextSteps,
+    );
+    const nextStatus = readAgentStatus();
+    setAgentStatus((prev) => (prev === nextStatus ? prev : nextStatus));
   }, [path]);
 
-  // Hydrate desktop auto-open and observe route DOM targets safely on client.
+  // Hydrate desktop auto-open and observe route DOM targets & live AgentActivity status.
   useEffect(() => {
+    pausedPathRef.current = null;
+    lastReactedAgentRef.current = null;
     refreshSteps();
     try {
       const dismissed = window.sessionStorage.getItem(DISMISS_STORAGE_KEY) === "1";
@@ -635,9 +754,58 @@ export function AgentMascotHelper({
     const observer = new MutationObserver(() => {
       refreshSteps();
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-agent-status"],
+    });
     return () => observer.disconnect();
   }, [path, refreshSteps]);
+
+  // Proactive guided mode by default on desktop when route targets mount.
+  useEffect(() => {
+    if (!open || availableSteps.length === 0 || pausedPathRef.current === path) return;
+    try {
+      const dismissed = window.sessionStorage.getItem(DISMISS_STORAGE_KEY) === "1";
+      if (!dismissed && window.innerWidth >= 768 && !tourActive) {
+        setTourState({ path, index: 0 });
+        setTourActive(true);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [path, availableSteps, open, tourActive]);
+
+  // Automatically glide the 3D clip to the actionable step when AgentActivity changes state.
+  useEffect(() => {
+    if (!tourActive || !liveGuide || availableSteps.length === 0) return;
+    const reactionKey = `${path}:${agentStatus}`;
+    if (lastReactedAgentRef.current === reactionKey) return;
+    const targetIdx = availableSteps.findIndex((step) => step.target === liveGuide.target);
+    if (targetIdx !== -1) {
+      lastReactedAgentRef.current = reactionKey;
+      setTourState({ path, index: targetIdx });
+    }
+  }, [tourActive, liveGuide, availableSteps, path, agentStatus]);
+
+  // Maintain docked bottom-right coordinates in translate3d space for smooth flight from corner.
+  useEffect(() => {
+    function syncDocked() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const box = containerRef.current?.getBoundingClientRect();
+      const boxW = box?.width && box.width > 40 ? box.width : open ? 336 : 80;
+      const boxH = box?.height && box.height > 40 ? box.height : open ? 320 : 94;
+      setDockedCoords({
+        x: Math.max(14, vw - boxW - 20),
+        y: Math.max(74, vh - boxH - 20),
+      });
+    }
+    syncDocked();
+    window.addEventListener("resize", syncDocked, { passive: true });
+    return () => window.removeEventListener("resize", syncDocked);
+  }, [open, tourActive]);
 
   // Track cursor gaze & 3D tilt when in free mode.
   useEffect(() => {
@@ -674,6 +842,7 @@ export function AgentMascotHelper({
     if (!activeGuideStep) {
       setSpotlightRect(null);
       setGuidedCoords(null);
+      setDockSide("docked");
       return;
     }
     const targetEl = document.querySelector<HTMLElement>(
@@ -682,6 +851,7 @@ export function AgentMascotHelper({
     if (!targetEl) {
       setSpotlightRect(null);
       setGuidedCoords(null);
+      setDockSide("docked");
       return;
     }
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -719,28 +889,34 @@ export function AgentMascotHelper({
 
       let nextX = vw - boxW - margin;
       let nextY = vh - boxH - margin;
+      let nextSide: DockSide = "docked";
 
       if (rect.width > 0 || rect.height > 0) {
         if (vw - rect.right >= boxW + 24) {
           nextX = rect.right + 16;
           nextY = rect.top + rect.height / 2 - boxH / 2;
+          nextSide = "right";
         } else if (rect.left >= boxW + 24) {
           nextX = rect.left - boxW - 16;
           nextY = rect.top + rect.height / 2 - boxH / 2;
+          nextSide = "left";
         } else if (vh - rect.bottom >= boxH + 24) {
           nextX = rect.left + rect.width / 2 - boxW / 2;
           nextY = rect.bottom + 16;
+          nextSide = "bottom";
         } else {
           nextX = rect.left + rect.width / 2 - boxW / 2;
           nextY = rect.top - boxH - 16;
+          nextSide = "top";
         }
       }
 
       const clampedX = clamp(nextX, margin, Math.max(margin, vw - boxW - margin));
       const clampedY = clamp(nextY, topSafe, Math.max(topSafe, vh - boxH - margin));
       setGuidedCoords({ x: clampedX, y: clampedY });
+      setDockSide(nextSide);
 
-      const mascotCx = clampedX + boxW - 40;
+      const mascotCx = nextSide === "right" ? clampedX + 40 : clampedX + boxW - 40;
       const mascotCy = clampedY + boxH - 54;
       const targetCx = rect.left + rect.width / 2;
       const targetCy = rect.top + rect.height / 2;
@@ -790,6 +966,7 @@ export function AgentMascotHelper({
     if (!open && !tourActive) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        pausedPathRef.current = path;
         setTourActive(false);
         setOpen(false);
         try {
@@ -801,9 +978,10 @@ export function AgentMascotHelper({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, tourActive]);
+  }, [open, tourActive, path]);
 
   function dismiss() {
+    pausedPathRef.current = path;
     setTourActive(false);
     setOpen(false);
     try {
@@ -813,25 +991,38 @@ export function AgentMascotHelper({
     }
   }
 
+  function pauseTour() {
+    pausedPathRef.current = path;
+    setTourActive(false);
+  }
+
   function toggleOpen() {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
       return;
     }
-    setOpen((prev) => {
-      const next = !prev;
-      if (!next) setTourActive(false);
-      try {
-        if (next) window.sessionStorage.removeItem(DISMISS_STORAGE_KEY);
-        else window.sessionStorage.setItem(DISMISS_STORAGE_KEY, "1");
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
+    if (open) {
+      dismiss();
+      return;
+    }
+    pausedPathRef.current = null;
+    try {
+      window.sessionStorage.removeItem(DISMISS_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+    refreshSteps();
+    setOpen(true);
+    const steps = resolveGuideSteps(path);
+    if (steps.length > 0) {
+      setCustomCoords(null);
+      setTourState({ path, index: 0 });
+      setTourActive(true);
+    }
   }
 
   function startTour() {
+    pausedPathRef.current = null;
     refreshSteps();
     setCustomCoords(null);
     setOpen(true);
@@ -874,7 +1065,10 @@ export function AgentMascotHelper({
     if (!drag.moved && Math.hypot(dx, dy) > 5) {
       drag.moved = true;
       setIsDragging(true);
-      if (tourActive) setTourActive(false);
+      if (tourActive) {
+        pausedPathRef.current = path;
+        setTourActive(false);
+      }
     }
     if (!drag.moved) return;
     const box = containerRef.current?.getBoundingClientRect();
@@ -896,8 +1090,9 @@ export function AgentMascotHelper({
     event.currentTarget.releasePointerCapture?.(event.pointerId);
   }
 
-  const activeCoords = tourActive && guidedCoords ? guidedCoords : customCoords;
+  const activeCoords = tourActive && guidedCoords ? guidedCoords : (customCoords ?? dockedCoords);
   const mood: MascotMood = activeGuideStep?.mood ?? (tourActive ? "guiding" : "idle");
+  const alignStart = tourActive && dockSide === "right";
 
   return (
     <>
@@ -926,9 +1121,11 @@ export function AgentMascotHelper({
               }
             : undefined
         }
-        className={`fixed z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2.5 ${
-          activeCoords ? "" : "right-4 bottom-4 sm:right-6 sm:bottom-6"
-        } ${isDragging ? "" : "mascot-glide"}`}
+        className={`fixed z-40 flex max-w-[calc(100vw-1.5rem)] flex-col gap-2.5 ${
+          alignStart ? "items-start" : "items-end"
+        } ${activeCoords ? "" : "right-4 bottom-4 sm:right-6 sm:bottom-6"} ${
+          isDragging ? "" : "mascot-glide"
+        }`}
       >
         {open && (
           <div
@@ -1016,7 +1213,7 @@ export function AgentMascotHelper({
                       type="button"
                       onClick={() => {
                         if (tourIndex + 1 >= availableSteps.length) {
-                          setTourActive(false);
+                          pauseTour();
                         } else {
                           setTourState({ path, index: tourIndex + 1 });
                         }
@@ -1032,10 +1229,10 @@ export function AgentMascotHelper({
                 <div className="flex items-center justify-between border-t border-slate-100 pt-2">
                   <button
                     type="button"
-                    onClick={() => setTourActive(false)}
+                    onClick={pauseTour}
                     className="text-xs font-medium text-slate-600 hover:text-brand-navy hover:underline"
                   >
-                    Salir de guía
+                    Pausar guía
                   </button>
                   <span className="text-[11px] text-slate-500">Esc para cerrar</span>
                 </div>
@@ -1093,7 +1290,9 @@ export function AgentMascotHelper({
 
             <span
               aria-hidden="true"
-              className="absolute -bottom-2 right-8 size-3.5 rotate-45 border-r border-b border-slate-200 bg-white"
+              className={`absolute -bottom-2 size-3.5 rotate-45 border-r border-b border-slate-200 bg-white ${
+                alignStart ? "left-8" : "right-8"
+              }`}
             />
           </div>
         )}
