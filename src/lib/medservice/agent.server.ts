@@ -28,7 +28,7 @@ export type Skill = {
 const skillName = "medical-device-service";
 const bundledSkill: Skill = {
   name: skillName,
-  version: "1.1.0",
+  version: "1.2.0",
   external: false,
   instructions: skillInstructions,
 };
