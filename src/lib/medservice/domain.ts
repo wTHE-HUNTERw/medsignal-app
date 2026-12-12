@@ -44,8 +44,11 @@ export type Device = {
   certification: string;
   region: string;
   category: DeviceCategory;
+  documentationHost?: string;
 };
 export type DeviceModel = Pick<Device, "manufacturer" | "model" | "category">;
+export type EquipmentIssue =
+  "SENSOR" | "TRANSDUCER" | "POWER" | "BATTERY" | "DISPLAY" | "CONNECTIVITY" | "ALARM" | "MANUAL";
 export type Technician = {
   id: string;
   orgId: string;
@@ -63,6 +66,7 @@ export type ApprovedDocument = {
   version: string;
   section: string;
   text: string;
+  guidance?: { issue: EquipmentIssue; section: string; explanation: string }[];
 };
 export type Contract = {
   type: string;
@@ -122,6 +126,8 @@ export type Attachment = {
   uploadedBy: string;
   hospitalVisible: boolean;
   state: "PENDING" | "READY";
+  reservedAt?: string;
+  expiresAt?: string;
   sha256?: string;
   storageKey?: string;
 };
@@ -287,6 +293,12 @@ export function cleanText(value: string): string {
     .trim()
     .replace(/\b(correo|email)\s*[:=]?\s*[\w.+-]+@[\w.-]+\.\w{2,}\b/giu, "$1 [dato omitido]")
     .replace(/\b[\w.+-]+@[\w.-]+\.\w{2,}\b/gu, "[dato omitido]")
+    .replace(/\b[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z\d]\d\b/giu, "[dato de paciente omitido]")
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, "[dato omitido]")
+    .replace(
+      /\b(?:nombre del paciente|paciente)\s+(?!sin\b|con\b|en\b|despues\b|después\b|no\b|que\b)[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){1,3}/gu,
+      "[dato de paciente omitido]",
+    )
     .replace(
       /\b(?:nombre\s+del\s+paciente|paciente|expediente(?:\s+cl[ií]nico)?|curp)\s*(?::|=|n[uú]mero|#)\s*[^\n,;.!?]+/giu,
       "[dato de paciente omitido]",
@@ -307,7 +319,7 @@ const criticalPatterns: [string, RegExp][] = [
   ["BURNING_SMELL", /\b(quemad[oa]|burning (?:odor|odour|smell)|olor a quemado)\b/],
   [
     "ELECTRICAL_SHOCK",
-    /\b(descargas? electricas?|(?:dio|recibi|recibio) (?:una )?descarga|dio toques|electrocut\w*|electric shock|chispas?|chispe\w*|sparks|corto ?circuito)\b/,
+    /\b(descargas? electricas?|(?:dio|recibi|recibio) (?:una )?descarga|dio (?:un )?toques?(?: electricos?)?|arco electrico|electrocut\w*|electric shock|chispas?|chispe\w*|sparks|corto ?circuito)\b/,
   ],
   [
     "DAMAGE_OR_INJURY",
@@ -344,6 +356,11 @@ const criticalPatterns: [string, RegExp][] = [
 ];
 
 function isNegated(prefix: string, match: string) {
+  if (
+    /\b(?:no|no se|nunca|nunca se)\s+$/.test(prefix) &&
+    /^(?:se quemo|entro (?:agua|liquido)|ingreso (?:agua|liquido))$/.test(match)
+  )
+    return true;
   if (match === "emergencia" && /\b(?:boton|sala|servicio|puerta|luz|equipo) de $/.test(prefix))
     return true;
   if (
@@ -368,7 +385,7 @@ function isNegated(prefix: string, match: string) {
   // A direct denial may enumerate several symptoms with a comma or "ni".
   return (
     absent &&
-    /^(?:(?:olor(?: a quemado)?|olores|humo|fuego|llamas|chispas|descarga electrica|calentamiento|calor|lesiones?|liquido|agua|danos?|explosion|heridos?|lesionados?|lastimados?|muertos?|fallecidos?|personas? heridas?)\s*(?:,\s*)?(?:(?:ni|y)\s+)?)*$/.test(
+    /^(?:(?:olor(?: a quemado)?|olores|humo|fuego|llamas|chispas|descarga electrica|calentamiento|calor|lesiones?|liquido|agua|danos?|explosion|heridos?|lesionados?|lastimados?|muertos?|fallecidos?|personas? heridas?)\s*(?:,\s*)?(?:(?:ni|y|o)\s+)?(?:tampoco\s+)?)*$/.test(
       absent[1]!.trimStart(),
     )
   );
@@ -381,7 +398,20 @@ export function safetySignals(messages: string[]): EvidenceSignal[] {
   return criticalPatterns.flatMap(([code, pattern]) => {
     const match = parts
       .flatMap((part) => [...part.matchAll(new RegExp(pattern.source, "g"))])
-      .find((result) => !isNegated(result.input.slice(0, result.index), result[0]));
+      .find((result) => {
+        if (
+          code === "DEATH_OR_SERIOUS_DETERIORATION" &&
+          /\b(?:bateria|pila|pantalla|monitor|equipo|motor|componente)\b/.test(
+            result.input.slice(
+              result.index + result[0].length,
+              result.index + result[0].length + 35,
+            ),
+          ) &&
+          !/\b(?:paciente|persona|alguien|nos|ellos)\b/.test(result.input)
+        )
+          return false;
+        return !isNegated(result.input.slice(0, result.index), result[0]);
+      });
     return match ? [{ code, evidence: match[0] }] : [];
   });
 }

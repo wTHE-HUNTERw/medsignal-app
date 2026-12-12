@@ -3,6 +3,7 @@ import { Agent, loadSkill } from "@/lib/medservice/agent.server";
 import { chooseReadTool } from "@/lib/medservice/planner.server";
 import { agentActivity } from "@/lib/medservice/activity";
 import { demoCatalog, DEMO_QR, type Config } from "@/lib/medservice/config.server";
+import { demoEquipment, demoHospital } from "@/lib/medservice/demo-equipment";
 import { escalate, type Actor, type ServiceCase, type ToolTrace } from "@/lib/medservice/domain";
 import { Service } from "@/lib/medservice/service.server";
 import type { Store } from "@/lib/medservice/store.server";
@@ -81,6 +82,103 @@ describe("Action-oriented service agent", () => {
     orgId: demoCatalog.devices[0]!.orgId,
   };
   const outage = "El equipo no muestra imagen con todos los transductores. No tenemos respaldo.";
+
+  it("responde a 'falló el sensor' con una ficha del modelo verificado, sin buscar en la web", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    const f = fixture();
+    const report = await f.service.createBySerial(
+      "V12-000112",
+      {},
+      { description: "Falló el sensor" },
+    );
+    await f.service.drain();
+    const item = f.get();
+    const answer = item.messages.at(-1)?.content;
+    expect(answer).toContain("sensor, con el cable o con el canal");
+    expect(answer).toContain("Ficha sintética de servicio del Monitor V12 · v1.0 · 2");
+    expect(item.timeline.filter((e) => e.type === "EQUIPMENT_GUIDANCE")).toHaveLength(1);
+    expect(item.order).toBeUndefined();
+    expect(fetcher).not.toHaveBeenCalled();
+
+    await f.service.message(
+      report.id,
+      { caseToken: report.caseToken },
+      "Hay humo y falló el sensor",
+    );
+    await f.service.drain();
+    expect(f.get().priority).toBe("P1");
+    expect(f.get().timeline.filter((e) => e.type === "EQUIPMENT_GUIDANCE")).toHaveLength(1);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("contrasta la ficha con Google al pedir más opciones y conserva el contexto del sensor", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const f = fixture();
+    const report = await f.service.createBySerial(
+      "V12-000112",
+      {},
+      { description: "Falló el sensor" },
+    );
+    await f.service.drain();
+    const previousQuestion = f.get().question;
+    const previousRuns = f.get().runs.length;
+    vi.stubEnv("GEMINI_API_KEY", "test");
+    vi.stubEnv("MEDSIGNAL_WEB_SEARCH_ENABLED", "true");
+
+    const explanation =
+      "Una pérdida de señal puede estar relacionada con el accesorio o con la entrada del monitor.";
+    const fetcher = vi.fn<typeof fetch>(async (_url, options) => {
+      const body = JSON.parse(String(options?.body));
+      if (body.tools) {
+        return Response.json({
+          candidates: [
+            {
+              finishReason: "STOP",
+              content: { parts: [{ text: explanation }] },
+              groundingMetadata: {
+                webSearchQueries: ["patient monitor sensor"],
+                groundingChunks: [
+                  { web: { title: "FDA", uri: "https://www.fda.gov/medical-devices" } },
+                ],
+                groundingSupports: [
+                  { segment: { endIndex: explanation.length }, groundingChunkIndices: [0] },
+                ],
+                searchEntryPoint: { renderedContent: "<div>Sugerencias de búsqueda</div>" },
+              },
+            },
+          ],
+        });
+      }
+      if (body.generationConfig?.responseSchema?.properties?.safe) return result({ safe: true });
+      return new Response(null, { status: 503 });
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    await f.service.message(
+      report.id,
+      { caseToken: report.caseToken },
+      "¿Qué más podría ser? Busca otras opciones en internet. QA-PRIVADO",
+    );
+    const item = f.get();
+    const answer = item.messages.at(-1);
+    expect(previousQuestion).toBeDefined();
+    expect(item.question).toEqual(previousQuestion);
+    expect(item.runs).toHaveLength(previousRuns);
+    expect(answer?.content).toContain("Ficha sintética de servicio del Monitor V12");
+    expect(answer?.content).toContain("Información general consultada en la web");
+    expect(answer?.research?.sources).toHaveLength(1);
+    expect(item.timeline.at(-1)?.data["source"]).toBe("MANUAL_AND_WEB");
+    const searches = fetcher.mock.calls
+      .map(([, options]) => JSON.parse(String(options?.body)))
+      .filter((body) => body.tools);
+    expect(searches).toHaveLength(1);
+    expect(searches[0].contents[0].parts[0].text).toContain(
+      "multiparameter patient monitor sensor",
+    );
+    expect(JSON.stringify(searches)).not.toMatch(/QA-PRIVADO|Demo Medical|V12-000112/);
+  });
 
   it("prepares an actual draft and pending approval without dispatching or notifying", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
@@ -432,5 +530,96 @@ describe("Verificación del equipo al reportar", () => {
     expect(item.intake?.missingFields).toEqual([]);
     expect(item.assessment?.nextBestQuestion).toBeNull();
     expect(item.assessment?.hypotheses).toEqual([]);
+  });
+});
+
+describe("Equipos reportables de la demo", () => {
+  const descriptions = {
+    ULTRASOUND: "El equipo no muestra imagen con todos los transductores. No tenemos respaldo.",
+    PATIENT_MONITOR: "El monitor no enciende. No hay equipo de respaldo.",
+    VENTILATOR: "El ventilador no funciona. No hay equipo de respaldo.",
+  };
+
+  it.each(
+    demoEquipment.flatMap((equipment) =>
+      (["serie", "QR"] as const).map((identifier) => ({
+        model: equipment.model,
+        equipment,
+        identifier,
+      })),
+    ),
+  )(
+    "registra y prepara un borrador para $model identificado por $identifier",
+    async ({ equipment, identifier }) => {
+      vi.stubEnv("GEMINI_API_KEY", "");
+      const f = fixture();
+      const body = { description: descriptions[equipment.category], deferAnalysis: true };
+      const report =
+        identifier === "serie"
+          ? await f.service.createBySerial(equipment.serialNumber.toLowerCase(), {}, body)
+          : await f.service.create(equipment.qrToken, {}, body);
+      expect(report.device).toMatchObject({
+        id: equipment.id,
+        manufacturer: equipment.manufacturer,
+        model: equipment.model,
+        serialNumber: equipment.serialNumber,
+      });
+      expect(report.status).toBe("DRAFT");
+
+      await f.service.submit(report.id, { caseToken: report.caseToken });
+      await f.service.drain();
+      const item = f.get();
+      expect(item.deviceId).toBe(equipment.id);
+      expect(item.priority).toBe("P2");
+      expect(item.order?.status).toBe("DRAFT");
+      expect(item.approvals[0]).toMatchObject({ action: "SCHEDULE", status: "PENDING" });
+      expect(
+        item.runs.at(-1)?.tools.find((step) => step.name === "search_approved_documents"),
+      ).toMatchObject({ status: "OK", resultCount: 1 });
+    },
+  );
+
+  it.each(demoEquipment.slice(1))("activa el bloqueo P1 para $model", async (equipment) => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const f = fixture();
+    const report = await f.service.create(
+      equipment.qrToken,
+      {},
+      { description: "Sale humo del equipo." },
+    );
+    await f.service.drain();
+    expect(report.device.model).toBe(equipment.model);
+    expect(report.status).toBe("SAFETY_ESCALATED");
+    expect(report.priority).toBe("P1");
+    expect(report.agentActivity.status).toBe("SAFETY_BLOCKED");
+    expect(f.get().order).toBeUndefined();
+  });
+
+  it("limita la búsqueda sin sesión a la demo y aplica el alcance del hospital con sesión", () => {
+    const otherDevice = {
+      ...demoCatalog.devices[0]!,
+      id: "device_outside_demo",
+      serialNumber: "OTHER-000111",
+      qrHash: "not-a-demo-qr",
+    };
+    const f = fixture({ ...demoCatalog, devices: [...demoCatalog.devices, otherDevice] });
+    const hospitalActor: Actor = {
+      id: "test-hospital",
+      role: "HOSPITAL",
+      orgId: demoHospital.orgId,
+      hospitalId: demoHospital.hospitalId,
+    };
+
+    expect(() => f.service.lookupSerial(otherDevice.serialNumber, {})).toThrow("No se encontró");
+    expect(() => f.service.lookupSerial("SERIE-NO-REGISTRADA", {})).toThrow("No se encontró");
+    expect(() => f.service.lookup("qr-demo-no-registrado")).toThrow("Escanea el código QR");
+    expect(f.service.lookupSerial(otherDevice.serialNumber, { actor: hospitalActor }).id).toBe(
+      otherDevice.id,
+    );
+    expect(() =>
+      f.service.lookupSerial(demoEquipment[1].serialNumber, {
+        actor: { ...hospitalActor, hospitalId: "hospital_distinto" },
+      }),
+    ).toThrow("No se encontró");
   });
 });

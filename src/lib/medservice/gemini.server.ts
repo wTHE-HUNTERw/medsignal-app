@@ -25,8 +25,8 @@ export type AiSummary = {
     "NOT_CONFIGURED" | "HTTP_ERROR" | "INVALID_OUTPUT" | "UNAVAILABLE" | "SAFETY_BYPASS";
 };
 
-export const MODEL = "gemini-3.5-flash-lite";
-const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+export const MODEL = "gemini-3.8-flash";
+export const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 
 const followUpReplies = {
   STATUS:
@@ -65,7 +65,7 @@ export async function safetyFollowUp(
   const cleaned = messages.map((m) => ({ author: m.author, content: redact(m.content) }));
   const turns = cleaned.length > 12 ? [cleaned[0], ...cleaned.slice(-11)] : cleaned;
   try {
-    const response = await fetcher(ENDPOINT, {
+    const response = await fetcher(GEMINI_ENDPOINT, {
       method: "POST",
       signal: AbortSignal.timeout(8000),
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
@@ -82,7 +82,8 @@ export async function safetyFollowUp(
         ],
         generationConfig: {
           temperature: 0,
-          maxOutputTokens: 300,
+          thinkingConfig: { thinkingLevel: "LOW" },
+          maxOutputTokens: 768,
           responseMimeType: "application/json",
           responseSchema: {
             type: "OBJECT",
@@ -236,6 +237,7 @@ export async function summarizeReports(
   fetcher: typeof fetch = fetch,
   skillInstructions = "",
   deviceModel?: DeviceModel,
+  deadlineAt = Date.now() + 8000,
 ): Promise<AiSummary> {
   const fallback = (reason: AiSummary["fallbackReason"]) => rulesSummary(messages, reason);
   const key = process.env["GEMINI_API_KEY"];
@@ -270,9 +272,9 @@ export async function summarizeReports(
     "prioridades, causas probables ni instrucciones de reparación. Responde solo con el JSON solicitado.",
   ].join(" ");
   try {
-    const response = await fetcher(ENDPOINT, {
+    const response = await fetcher(GEMINI_ENDPOINT, {
       method: "POST",
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(Math.max(1, Math.min(8000, deadlineAt - Date.now()))),
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },
@@ -283,7 +285,8 @@ export async function summarizeReports(
           responseMimeType: "application/json",
           responseSchema,
           temperature: 0.1,
-          maxOutputTokens: 1600,
+          thinkingConfig: { thinkingLevel: "LOW" },
+          maxOutputTokens: 2400,
         },
       }),
     });

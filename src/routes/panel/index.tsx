@@ -13,5 +13,9 @@ export const Route = createFileRoute("/panel/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: () => <ClientView><PanelView path="" /></ClientView>,
+  component: () => (
+    <ClientView>
+      <PanelView path="" />
+    </ClientView>
+  ),
 });

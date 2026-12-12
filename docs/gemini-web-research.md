@@ -1,6 +1,6 @@
 # Web research with the existing Gemini API
 
-The app keeps its current model (`gemini-3.5-flash-lite`), native generateContent
+The app uses Gemini 3.8 Flash (`gemini-3.8-flash`), the native generateContent
 endpoint and server-side `GEMINI_API_KEY`. No new provider, SDK or secret is needed.
 Google documents the built-in tool here:
 https://aistudio.google.com/docs/google-search?generate-content=true
@@ -14,10 +14,11 @@ https://aistudio.google.com/docs/google-search?generate-content=true
   safety, infection prevention, maintenance principles and how to consult device
   alerts. This is deliberately not unrestricted research or a device-specific
   recall checker. A long question alone is not a reason to search.
-- Only fixed public queries are sent to the search-enabled call. Case history,
-  hospital names, device serials and arbitrary user/model-generated queries are
-  never passed to Google Search. The routing call uses the existing filtered
-  text-only Gemini integration.
+- Search queries use fixed public terms and can include public manufacturer and
+  model names from the verified catalog. Case history, hospital names, device
+  serials and arbitrary user/model-generated queries are excluded from the
+  search-enabled call. The routing call uses the existing filtered text-only
+  Gemini integration.
 - The search-enabled call asks for authoritative sources, not technical steps.
   Search metadata must include queries, valid citation supports, HTTPS sources
   and the Google suggestions widget. A separate tool-free model review must
@@ -38,13 +39,20 @@ https://aistudio.google.com/docs/google-search?generate-content=true
 
 ## Deployment and cost
 
+### Known equipment faults
+
+Reports such as «Falló el sensor» can trigger this lookup during intake or a subsequent message. The service resolves the case's equipment through the catalog. It uses an approved guidance section from the same organization, manufacturer and model when one matches. The response includes the document, version and section. The three demonstration devices have synthetic references.
+
+When guidance is missing or the user asks for more possibilities, the agent searches official sites and keeps the symptom from the preceding report. A curated `documentationHost` on the registered device enables a search for the exact model. If that search finds no verified reference, the agent can search official sources for general information on the category. Only public catalog identifiers and fixed symptom terms enter the search. The response distinguishes general information from model-specific guidance and asks for previously observed details when sources cannot be verified. Safety holds take precedence. Both research paths share the same per-case web limit.
+
 Search is enabled by default. Set server-side `MEDSIGNAL_WEB_SEARCH_ENABLED=false`
 to disable it without changing the existing key. This does not disable intake
 extraction or contextual safety conversation. No database migration is needed:
 the optional research fields are stored in the existing case JSON document.
 
-An eligible question normally uses three model requests: routing, grounded
-answer and safety review. Each request has a ten-second timeout. Google Search
+An eligible question normally uses three model requests for routing, a grounded
+answer and safety review. Routing and review use low thinking. The grounded
+answer uses medium thinking. Each request has a ten-second timeout. Google Search
 may have additional charges and project quotas; configure billing alerts in the
 existing Google project. A 403/429 or unsupported tool response degrades to an
 explicit unavailable message, with no provider/model substitution.

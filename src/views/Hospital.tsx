@@ -42,9 +42,8 @@ import {
 } from "@/components/Workspace";
 import { SafetyNotice } from "@/components/SafetyNotice";
 import { AgentActivity } from "@/components/AgentActivity";
+import { demoEquipment } from "@/lib/medservice/demo-equipment";
 
-const demoQr = "/r/demo-ultrago-200-ug2-001847";
-const demoSerial = "UG2-001847";
 type Navigation = { onNavigate: (path: string) => void };
 
 const triageTips = [
@@ -104,10 +103,15 @@ function caseStageIndex(status: Status): number {
 export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
   const tracked = trackedCases();
   const [kind, setKind] = useState<"serial" | "qr">("serial");
+  const [selectedDemoId, setSelectedDemoId] = useState<string>(demoEquipment[0].id);
+  const selectedDemo = demoEquipment.find(({ id }) => id === selectedDemoId) ?? demoEquipment[0];
+  const demoSerial = selectedDemo.serialNumber;
+  const demoQr = "/r/" + encode(selectedDemo.qrToken);
   const methodId = useId();
   const identifierId = useId();
   const hintId = useId();
   const caseIdInput = useId();
+  const demoSelectId = useId();
 
   function identify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -173,7 +177,7 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
                   className="field"
                   name="identifier"
                   aria-describedby={hintId}
-                  placeholder={kind === "qr" ? demoQr : demo ? demoSerial : "Ej. UG2-001847"}
+                  placeholder={kind === "qr" ? demoQr : demo ? demoSerial : "Ej. " + demoSerial}
                   required
                   maxLength={512}
                   autoComplete="off"
@@ -184,11 +188,31 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
                 <button className="action" type="submit">
                   Buscar equipo <ArrowRight size={17} aria-hidden="true" />
                 </button>
-                {demo && (
-                  <>
+              </div>
+              {demo && (
+                <div className="space-y-3 border-t border-slate-100 pt-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor={demoSelectId} className="field-label">
+                      Equipo de demostración
+                    </label>
+                    <select
+                      id={demoSelectId}
+                      name="demo-equipment"
+                      className="field"
+                      value={selectedDemoId}
+                      onChange={(event) => setSelectedDemoId(event.target.value)}
+                    >
+                      {demoEquipment.map((example) => (
+                        <option key={example.id} value={example.id}>
+                          {example.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
                     <button
                       className="action-secondary"
-                      onClick={() => onNavigate(`/serie/${demoSerial}`)}
+                      onClick={() => onNavigate("/serie/" + encode(demoSerial))}
                       type="button"
                     >
                       Serie {demoSerial}
@@ -200,9 +224,9 @@ export function Identify({ onNavigate, demo }: Navigation & { demo: boolean }) {
                     >
                       <QrCode size={17} aria-hidden="true" /> Probar QR de demostración
                     </button>
-                  </>
-                )}
-              </div>
+                  </div>
+                </div>
+              )}
             </form>
           </Panel>
 
@@ -589,6 +613,15 @@ export function Tracking({
   );
   const [success, setSuccess] = useState("");
   const replyId = useId();
+  const replyBox = useRef<HTMLTextAreaElement>(null);
+  const answerChoiceKey = `medservice.answer-choice.${id}`;
+  const [answeredMessage, setAnsweredMessage] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(answerChoiceKey);
+    } catch {
+      return null;
+    }
+  });
   const startedCase = useRef<string | null>(null);
   useEffect(() => {
     if (
@@ -636,6 +669,30 @@ export function Tracking({
   }
 
   const stage = data ? caseStageIndex(data.status) : 0;
+  const canSendReply = Boolean(data && !terminal(data.status));
+  const lastMessage = data?.messages.at(-1);
+  const answerToConfirm =
+    data &&
+    canSendReply &&
+    !busy &&
+    !activeSafety(data.status) &&
+    !data.question &&
+    data.agentActivity?.status !== "RUNNING" &&
+    lastMessage?.author === "AGENT" &&
+    answeredMessage !== lastMessage.id
+      ? lastMessage
+      : undefined;
+
+  function chooseAnswerNextStep(messageId: string, continueChat: boolean) {
+    setAnsweredMessage(messageId);
+    try {
+      sessionStorage.setItem(answerChoiceKey, messageId);
+    } catch {
+      // The choice still applies in this view if storage is unavailable.
+    }
+    if (continueChat) replyBox.current?.focus();
+    else setSuccess("Gracias. Puedes retomar la conversación aquí cuando lo necesites.");
+  }
 
   return (
     <Workspace
@@ -881,6 +938,37 @@ export function Tracking({
                   <MessageList messages={data.messages} timezone={data.device.timezone} />
                 </div>
 
+                {answerToConfirm && (
+                  <div
+                    className="mb-4 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5"
+                    role="group"
+                    aria-labelledby={`${replyId}-next-step`}
+                  >
+                    <p
+                      id={`${replyId}-next-step`}
+                      className="text-sm font-semibold text-brand-navy"
+                    >
+                      ¿Te quedó clara la respuesta o quieres seguir con el agente?
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="action-secondary"
+                        onClick={() => chooseAnswerNextStep(answerToConfirm.id, false)}
+                      >
+                        Me quedó clara
+                      </button>
+                      <button
+                        type="button"
+                        className="action"
+                        onClick={() => chooseAnswerNextStep(answerToConfirm.id, true)}
+                      >
+                        Seguir con el agente
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {data.question &&
                   !data.messages.some((message) => message.content === data.question) && (
                     <div className="mb-4">
@@ -888,7 +976,7 @@ export function Tracking({
                     </div>
                   )}
 
-                {!terminal(data.status) && data.status !== "DRAFT" && (
+                {canSendReply && (
                   <form
                     className="space-y-3 border-t border-slate-100 pt-4"
                     onSubmit={(event) => {
@@ -908,6 +996,7 @@ export function Tracking({
                       </span>
                     </div>
                     <textarea
+                      ref={replyBox}
                       id={replyId}
                       className="field min-h-24"
                       required

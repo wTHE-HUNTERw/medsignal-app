@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import type { ClipPose } from "./clipScene";
 import { useClipRoaming } from "./useClipRoaming";
+import { readGuideSession, saveGuideSession } from "@/lib/guide-session";
 
 const DISMISS_STORAGE_KEY = "medservice.mascot.dismissed";
 
@@ -389,7 +390,6 @@ type ClipAvatarProps = {
   size?: number;
   mood?: MascotMood;
   gaze?: ClipPose["gaze"];
-  tilt?: ClipPose["tilt"];
   travel?: ClipPose["travel"];
   animated?: boolean;
   decorative?: boolean;
@@ -400,37 +400,41 @@ export function AgentClipAvatar({
   size = 84,
   mood = "idle",
   gaze = { x: 0, y: 0 },
-  tilt = { rx: 0, ry: 0 },
   travel,
   animated = false,
   decorative = true,
   className = "",
 }: ClipAvatarProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const pose = useRef<ClipPose>({ mood, gaze, tilt, travel, animated });
+  const pose = useRef<ClipPose>({ mood, gaze, travel, animated });
   const scene = useRef<{ update: () => void; dispose: () => void } | undefined>(undefined);
   const [ready, setReady] = useState(false);
   const [webglAvailable, setWebglAvailable] = useState(false);
 
   useEffect(() => {
-    pose.current = { mood, gaze, tilt, travel, animated };
+    pose.current = { mood, gaze, travel, animated };
     scene.current?.update();
-  }, [mood, gaze, tilt, travel, animated]);
+  }, [mood, gaze, travel, animated]);
 
   useEffect(() => {
     // Keep the initial illustration while the geometry loads or when WebGL is unavailable.
-    if (typeof WebGL2RenderingContext === "undefined") return;
+    if (!animated || typeof WebGL2RenderingContext === "undefined") return;
     setWebglAvailable(true);
     let active = true;
-    void import("./clipScene").then(({ mountClipScene }) => {
-      if (active && canvas.current) scene.current = mountClipScene(canvas.current, () => pose.current, setReady);
-    }).catch(() => { if (active) setReady(false); });
+    void import("./clipScene")
+      .then(({ mountClipScene }) => {
+        if (active && canvas.current)
+          scene.current = mountClipScene(canvas.current, () => pose.current, setReady);
+      })
+      .catch(() => {
+        if (active) setReady(false);
+      });
     return () => {
       active = false;
       scene.current?.dispose();
       scene.current = undefined;
     };
-  }, []);
+  }, [animated]);
 
   return (
     <div
@@ -442,7 +446,6 @@ export function AgentClipAvatar({
           size={size}
           mood={mood}
           gaze={gaze}
-          tilt={tilt}
           animated={animated && !ready}
           decorative={decorative}
         />
@@ -466,7 +469,7 @@ function AgentClipAvatarFallback({
   tilt = { rx: 0, ry: 0 },
   animated = false,
   decorative = true,
-}: Omit<ClipAvatarProps, "className" | "travel">) {
+}: Omit<ClipAvatarProps, "className" | "travel"> & { tilt?: { rx: number; ry: number } }) {
   const uid = useId().replace(/:/g, "");
   const metalOuterId = `clip3d-outer-${uid}`;
   const metalInnerId = `clip3d-inner-${uid}`;
@@ -786,6 +789,7 @@ export function AgentMascotHelper({
 }) {
   const [open, setOpen] = useState(false);
   const [tourActive, setTourActive] = useState(false);
+  const [needsHelp, setNeedsHelp] = useState(false);
   const [tipState, setTipState] = useState({ path, index: 0 });
   const [tourState, setTourState] = useState({ path, index: 0 });
   const [availableSteps, setAvailableSteps] = useState<GuideStep[]>([]);
@@ -800,7 +804,6 @@ export function AgentMascotHelper({
   const [pointerOverClip, setPointerOverClip] = useState(false);
   const [focusInsideClip, setFocusInsideClip] = useState(false);
   const [gaze, setGaze] = useState({ x: 0, y: 0 });
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
   const containerRef = useRef<HTMLElement>(null);
   const pausedPathRef = useRef<string | null>(null);
@@ -865,9 +868,16 @@ export function AgentMascotHelper({
     setViewportWidth(window.innerWidth);
     refreshSteps();
     try {
+      const saved = readGuideSession();
       const dismissed = window.sessionStorage.getItem(DISMISS_STORAGE_KEY) === "1";
-      if (!dismissed && window.innerWidth >= 768) {
+      if (saved?.mode === "active" || (!saved && !dismissed && window.innerWidth >= 768)) {
         setOpen(true);
+        setTourState({ path, index: saved?.path === path ? saved.index : 0 });
+        setTourActive(true);
+        saveGuideSession({ mode: "active", path, index: saved?.path === path ? saved.index : 0 });
+      } else {
+        setTourActive(false);
+        setOpen(false);
       }
     } catch {
       /* sessionStorage may be unavailable */
@@ -898,7 +908,12 @@ export function AgentMascotHelper({
     if (!open || availableSteps.length === 0 || pausedPathRef.current === path) return;
     try {
       const dismissed = window.sessionStorage.getItem(DISMISS_STORAGE_KEY) === "1";
-      if (!dismissed && window.innerWidth >= 768 && !tourActive) {
+      const saved = readGuideSession();
+      if (
+        !dismissed &&
+        (saved?.mode === "active" || (!saved && window.innerWidth >= 768)) &&
+        !tourActive
+      ) {
         setTourState({ path, index: 0 });
         setTourActive(true);
       }
@@ -906,6 +921,11 @@ export function AgentMascotHelper({
       /* ignore */
     }
   }, [path, availableSteps, open, tourActive]);
+
+  useEffect(() => {
+    if (tourActive && tourState.path === path)
+      saveGuideSession({ mode: "active", path, index: tourState.index });
+  }, [tourActive, tourState, path]);
 
   // Automatically glide the 3D clip to the actionable step when AgentActivity changes state.
   useEffect(() => {
@@ -957,7 +977,7 @@ export function AgentMascotHelper({
     };
   }, [open, tourActive]);
 
-  // Track cursor gaze & 3D tilt when in free mode.
+  // Track the cursor when the guide is not pointing to a step.
   useEffect(() => {
     if (tourActive) return;
     let rafId = 0;
@@ -977,7 +997,6 @@ export function AgentMascotHelper({
         const nx = (dx / dist) * factor;
         const ny = (dy / dist) * factor;
         setGaze({ x: nx, y: ny });
-        setTilt({ rx: -ny * 9, ry: nx * 11 });
       });
     }
     window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -1090,7 +1109,6 @@ export function AgentMascotHelper({
       const nx = clamp(dx / dist, -1, 1);
       const ny = clamp(dy / dist, -1, 1);
       setGaze({ x: nx, y: ny });
-      setTilt({ rx: -ny * 8, ry: nx * 10 });
     }
 
     const scheduleUpdate = () => {
@@ -1130,6 +1148,7 @@ export function AgentMascotHelper({
     if (!open && !tourActive) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        saveGuideSession({ mode: "paused", path, index: tourIndex });
         pausedPathRef.current = path;
         setTourActive(false);
         setOpen(false);
@@ -1144,9 +1163,10 @@ export function AgentMascotHelper({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, tourActive, path]);
+  }, [open, tourActive, path, tourIndex]);
 
   function dismiss() {
+    saveGuideSession({ mode: "paused", path, index: tourIndex });
     pausedPathRef.current = path;
     setTourActive(false);
     setOpen(false);
@@ -1166,6 +1186,7 @@ export function AgentMascotHelper({
   }
 
   function pauseTour() {
+    saveGuideSession({ mode: "paused", path, index: tourIndex });
     pausedPathRef.current = path;
     setTourActive(false);
   }
@@ -1180,6 +1201,7 @@ export function AgentMascotHelper({
       return;
     }
     pausedPathRef.current = null;
+    saveGuideSession({ mode: "active", path, index: tourIndex });
     try {
       window.sessionStorage.removeItem(DISMISS_STORAGE_KEY);
     } catch {
@@ -1196,6 +1218,7 @@ export function AgentMascotHelper({
   }
 
   function startTour() {
+    saveGuideSession({ mode: "active", path, index: 0 });
     pausedPathRef.current = null;
     refreshSteps();
     setCustomCoords(null);
@@ -1218,6 +1241,7 @@ export function AgentMascotHelper({
 
   function handlePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
     if (event.button !== 0) return;
+    setPointerOverClip(true);
     const box = containerRef.current?.getBoundingClientRect();
     if (!box) return;
     dragRef.current = {
@@ -1255,6 +1279,7 @@ export function AgentMascotHelper({
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    setPointerOverClip(false);
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     if (drag.moved && event.type === "pointerup") {
@@ -1265,9 +1290,7 @@ export function AgentMascotHelper({
     event.currentTarget.releasePointerCapture?.(event.pointerId);
   }
 
-  const activeCoords = tourActive && guidedCoords
-    ? guidedCoords
-    : (customCoords ?? dockedCoords);
+  const activeCoords = tourActive && guidedCoords ? guidedCoords : (customCoords ?? dockedCoords);
   const mood: MascotMood = activeGuideStep?.mood ?? (tourActive ? "guiding" : "idle");
   const alignStart = tourActive && dockSide === "right";
   const isCompact = viewportWidth < 640;
@@ -1297,7 +1320,10 @@ export function AgentMascotHelper({
         onPointerLeave={() => setPointerOverClip(false)}
         onFocus={() => setFocusInsideClip(true)}
         onBlur={(event) => {
-          if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+          if (
+            !(event.relatedTarget instanceof Node) ||
+            !event.currentTarget.contains(event.relatedTarget)
+          ) {
             setFocusInsideClip(false);
           }
         }}
@@ -1313,7 +1339,7 @@ export function AgentMascotHelper({
         className={`fixed z-40 flex max-w-[calc(100vw-1.5rem)] flex-col gap-2.5 ${
           alignStart ? "items-start" : "items-end"
         } ${activeCoords ? "" : "right-4 bottom-4 sm:right-6 sm:bottom-6"} ${
-          isDragging ? "" : "mascot-glide"
+          isDragging || tourActive ? "" : "mascot-glide"
         }`}
       >
         {open && (
@@ -1411,14 +1437,17 @@ export function AgentMascotHelper({
                       type="button"
                       onClick={() => {
                         if (tourIndex + 1 >= availableSteps.length) {
-                          pauseTour();
+                          focusActiveTarget();
+                          setNeedsHelp(true);
                         } else {
                           setTourState({ path, index: tourIndex + 1 });
                         }
                       }}
                       className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-brand-cobalt px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-brand-cobalt-hover"
                     >
-                      {tourIndex + 1 >= availableSteps.length ? "Finalizar" : "Siguiente"}
+                      {tourIndex + 1 >= availableSteps.length
+                        ? "Continuar con esta acción"
+                        : "Siguiente"}
                       <ChevronRight size={13} aria-hidden="true" />
                     </button>
                   </div>
@@ -1434,6 +1463,41 @@ export function AgentMascotHelper({
                   </button>
                   <span className="text-[11px] text-slate-500">Esc para cerrar</span>
                 </div>
+                {needsHelp && (
+                  <p role="status" className="text-xs text-slate-700">
+                    La guía sigue activa. Completa la acción señalada; te acompañaré también en la
+                    siguiente pantalla.
+                  </p>
+                )}
+                {path.startsWith("/casos/") && (
+                  <div className="space-y-2 border-t border-slate-100 pt-2 text-xs">
+                    <p>
+                      ¿El resultado y la orientación cubren lo que necesitabas? Confirmarlo termina
+                      solo la guía, no cierra el caso técnico.
+                    </p>
+                    <button
+                      type="button"
+                      className="text-link mr-3"
+                      onClick={() => {
+                        dismiss();
+                        saveGuideSession({ mode: "satisfied", path, index: tourIndex });
+                      }}
+                    >
+                      Sí, estoy satisfecho
+                    </button>
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={() => {
+                        setNeedsHelp(true);
+                        const index = availableSteps.findIndex((s) => s.target === "tracking-chat");
+                        if (index >= 0) setTourState({ path, index });
+                      }}
+                    >
+                      Necesito más ayuda
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <>
@@ -1511,7 +1575,6 @@ export function AgentMascotHelper({
             size={isCompact ? 62 : 84}
             mood={mood}
             gaze={gaze}
-            tilt={tilt}
             travel={travel}
             animated
             decorative

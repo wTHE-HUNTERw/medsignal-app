@@ -3,6 +3,7 @@ import { Agent, deviceView } from "./agent.server";
 import { Attachments } from "./attachments.server";
 import type { Config } from "./config.server";
 import { hash, safeEqual, sign } from "./crypto.server";
+import { demoEquipment, demoHospital } from "./demo-equipment";
 import {
   AppError,
   calculatePriority,
@@ -32,7 +33,17 @@ import {
 } from "./domain";
 import { Store } from "./store.server";
 import { safetyFollowUp } from "./gemini.server";
-import { mayNeedResearch, researchQuestion } from "./research.server";
+import {
+  mayNeedResearch,
+  researchEquipment,
+  researchQuestion,
+  type WebResearch,
+} from "./research.server";
+import {
+  approvedEquipmentGuidance,
+  equipmentInquiry,
+  type EquipmentInquiry,
+} from "./equipment-help.server";
 import { agentActivity } from "./activity";
 
 export type Access = { actor?: Actor; caseToken?: string };
@@ -92,6 +103,7 @@ function publicTimeline(item: ServiceCase, after = 0) {
 
 export class Service {
   private jobs = new Map<string, Promise<unknown>>();
+  private readonly deadlineAt = Date.now() + 22000;
   constructor(
     readonly config: Config,
     readonly store: Store,
@@ -165,6 +177,36 @@ export class Service {
     return device;
   }
 
+  listedDevice(item: ServiceCase) {
+    const device = findCaseDevice(this.config.catalog, item);
+    return device
+      ? deviceView(device)
+      : {
+          id: item.deviceId,
+          hospitalName: "Hospital del caso (equipo no disponible)",
+          manufacturer: "No disponible",
+          model: "Equipo retirado del catálogo",
+          serialNumber: "No disponible",
+          location: "No disponible",
+          timezone: "America/Mexico_City",
+        };
+  }
+
+  private expireUploads(item: ServiceCase) {
+    const before = item.attachments.length;
+    item.attachments = item.attachments.filter(
+      (entry) =>
+        entry.state === "READY" ||
+        (entry.expiresAt
+          ? Date.parse(entry.expiresAt) > Date.now()
+          : Date.parse(item.createdAt) + 300000 > Date.now()),
+    );
+    if (before !== item.attachments.length)
+      event(item, "UPLOAD_RESERVATIONS_EXPIRED", "SYSTEM", {
+        count: before - item.attachments.length,
+      });
+  }
+
   lookup(qrToken: string) {
     const digest = hash(qrToken);
     const matches = this.config.catalog.devices.filter((candidate) => candidate.qrHash === digest);
@@ -193,7 +235,11 @@ export class Service {
         device.serialNumber.toUpperCase() === normalized &&
         (actor
           ? device.orgId === actor.orgId && device.hospitalId === actor.hospitalId
-          : device.id === "device_demo" && device.orgId === "org_demo"),
+          : device.orgId === demoHospital.orgId &&
+            device.hospitalId === demoHospital.hospitalId &&
+            demoEquipment.some(
+              (example) => example.id === device.id && example.serialNumber === normalized,
+            )),
     );
     ensure(
       matches.length === 1,
@@ -434,7 +480,7 @@ export class Service {
           ref: item.ref,
           status: item.status,
           priority: item.priority,
-          device: deviceView(this.device(item)),
+          device: this.listedDevice(item),
           orderId: item.order?.id ?? null,
           updatedAt: item.updatedAt,
         })),
@@ -478,8 +524,20 @@ export class Service {
                 item.messages.filter((m) => m.author === "HOSPITAL").map((m) => m.content),
               );
         const newHazard = signals.some((s) => !knownSignals.has(s.code));
-        if (!wasHeld || newHazard) this.onNewEvidence(item, actor, signals);
-        if (!signals.length && !hold(item) && !item.analysisPending && item.status !== "DRAFT") {
+        const equipmentHelp =
+          !signals.length && !report.withheld && !wasHeld
+            ? equipmentInquiry(item.messages)
+            : undefined;
+        if (newHazard || (!wasHeld && !equipmentHelp?.followUpOnly)) {
+          this.onNewEvidence(item, actor, signals);
+        }
+        if (
+          !equipmentHelp &&
+          !signals.length &&
+          !hold(item) &&
+          !item.analysisPending &&
+          item.status !== "DRAFT"
+        ) {
           agentReply(
             item,
             "Añadí tu mensaje al caso para que el equipo de servicio lo tenga en cuenta.",
@@ -491,11 +549,17 @@ export class Service {
           orgId: item.orgId,
           revision: item.revision,
           followUp: wasHeld && !newHazard,
-          research: !newHazard && !report.withheld && mayNeedResearch(report.content),
+          equipmentHelp,
+          research:
+            !equipmentHelp && !newHazard && !report.withheld && mayNeedResearch(report.content),
         };
       },
     );
     if (result.status === "INTAKE") this.enqueue(id, result.orgId);
+    if (result.equipmentHelp) {
+      await this.drain();
+      await this.appendEquipmentHelp(id, result.orgId, result.revision, result.equipmentHelp);
+    }
     let researched = false;
     if (result.research) {
       // Finish ordinary triage before adding explanatory research; no operational
@@ -545,8 +609,8 @@ export class Service {
     if (snapshot.revision !== revision || terminal(snapshot)) return false;
     const device = findCaseDevice(this.config.catalog, snapshot);
     if (!device || !resolveDeviceModel(device)) return false;
-    const attempts = snapshot.timeline.filter((e) => e.type === "WEB_RESEARCH").length;
-    const answer = await researchQuestion(question, fetch, attempts < 3);
+    const attempts = this.webAttempts(snapshot);
+    const answer = await researchQuestion(question, fetch, attempts < 3, this.deadlineAt);
     if (!answer) return false;
     await this.store.mutate(id, orgId, (item) => {
       if (item.revision !== revision || terminal(item) || done(item)) return;
@@ -560,6 +624,103 @@ export class Service {
       event(item, "WEB_RESEARCH", "SYSTEM", { revision, outcome: answer.outcome }, true);
     });
     return true;
+  }
+
+  private webAttempts(item: ServiceCase) {
+    return item.timeline.reduce((count, entry) => {
+      if (entry.type === "WEB_RESEARCH") return count + 1;
+      const attempts = entry.data["webRequests"];
+      return entry.type === "EQUIPMENT_GUIDANCE" && typeof attempts === "number"
+        ? count + attempts
+        : count;
+    }, 0);
+  }
+
+  private async appendEquipmentHelp(
+    id: string,
+    orgId: string,
+    revision: number,
+    inquiry: EquipmentInquiry,
+  ) {
+    const done = (item: ServiceCase) =>
+      item.timeline.some((e) => e.type === "EQUIPMENT_GUIDANCE" && e.data["revision"] === revision);
+    const canAnswer = (item: ServiceCase) =>
+      item.revision === revision &&
+      !item.analysisPending &&
+      item.status !== "DRAFT" &&
+      !terminal(item) &&
+      !hold(item) &&
+      !done(item);
+    const snapshot = await this.store.get(id, orgId);
+    if (!canAnswer(snapshot)) return;
+    const device = findCaseDevice(this.config.catalog, snapshot);
+    const model = device && resolveDeviceModel(device);
+    if (!device || !model) return;
+
+    const { issue, compareSources } = inquiry;
+    const guidance = approvedEquipmentGuidance(this.config.catalog, device, model, issue);
+    const remaining = 3 - this.webAttempts(snapshot);
+    const canSearch =
+      Boolean(process.env["GEMINI_API_KEY"]) &&
+      process.env["MEDSIGNAL_WEB_SEARCH_ENABLED"] !== "false" &&
+      remaining > 0;
+    let content =
+      guidance?.content ??
+      "Para el " +
+        model.model +
+        " no encontré una referencia verificada para ese síntoma. " +
+        "Comparte el texto o código que ya viste para que ingeniería biomédica pueda revisar el caso.";
+    let research: WebResearch | undefined;
+    let webRequests = 0;
+    if ((!guidance || compareSources) && canSearch) {
+      let answer = await researchEquipment(
+        model,
+        issue,
+        device.documentationHost,
+        fetch,
+        this.deadlineAt,
+      );
+      webRequests++;
+      if (answer.outcome !== "GROUNDED" && device.documentationHost && remaining > 1) {
+        answer = await researchEquipment(model, issue, undefined, fetch, this.deadlineAt);
+        webRequests++;
+      }
+      if (answer.outcome === "GROUNDED") {
+        content = guidance ? guidance.content + "\n\n" + answer.content : answer.content;
+        research = answer.research;
+      }
+    }
+    if (guidance && compareSources && !research) {
+      content += "\n\nNo pude confirmar opciones adicionales en una fuente web oficial.";
+    }
+
+    await this.store.mutate(id, orgId, (item) => {
+      if (!canAnswer(item)) return;
+      item.messages.push({
+        id: randomUUID(),
+        at: now(),
+        author: "AGENT",
+        content,
+        ...(research ? { research } : {}),
+      });
+      event(
+        item,
+        "EQUIPMENT_GUIDANCE",
+        "SYSTEM",
+        {
+          revision,
+          source: research
+            ? guidance
+              ? "MANUAL_AND_WEB"
+              : "WEB"
+            : guidance
+              ? "MANUAL"
+              : "UNAVAILABLE",
+          webRequests,
+        },
+        true,
+      );
+    });
   }
 
   private onNewEvidence(
@@ -596,6 +757,7 @@ export class Service {
           "INVALID_TRANSITION",
           "Solo se puede enviar un borrador.",
         );
+        this.expireUploads(item);
         ensure(
           item.attachments.every((attachment) => attachment.state === "READY"),
           409,
@@ -620,7 +782,22 @@ export class Service {
   enqueue(id: string, orgId: string): void {
     if (this.jobs.has(id) || this.jobs.size >= 8) return;
     const job = this.run(id, orgId)
-      .catch(() => undefined)
+      .catch(async () => {
+        console.error("[agent] execution or persistence failed");
+        await this.store
+          .mutate(id, orgId, (current) => {
+            const run = current.runs.at(-1);
+            if (run?.status !== "RUNNING") return;
+            run.status = "FAILED";
+            run.completedAt = now();
+            run.errorCode = "AGENT_PERSISTENCE_ERROR";
+            current.analysisPending = false;
+            event(current, "AGENT_FAILED", { runId: run.id }, {}, true);
+          })
+          .catch(() => {
+            console.error("[agent] unable to persist failure; storage recovery required");
+          });
+      })
       .finally(async () => {
         this.jobs.delete(id);
         const current = await this.store.get(id, orgId).catch(() => undefined);
@@ -690,25 +867,35 @@ export class Service {
     try {
       // Existing Gemini integration is text-only. Photos remain evidence for
       // authorized staff and are never silently sent to another provider.
-      const output = await this.agent.run(item, this.config, traces, async () => {
-        const active = await this.store.mutate(id, orgId, (current) => {
-          const run = current.runs.find((r) => r.id === runId);
-          if (
-            run?.status !== "RUNNING" ||
-            current.revision !== snapshot.revision ||
-            hold(current) ||
-            !agentStates.includes(current.status)
-          )
-            return false;
-          run.tools = traces.map((trace) => ({ ...trace }));
-          current.updatedAt = now();
-          return true;
-        });
-        ensure(active, 409, "AGENT_STALE", "El caso cambió durante la ejecución.");
-      });
-      await this.store.mutate(id, orgId, (current, slotFree) =>
+      const output = await this.agent.run(
+        item,
+        this.config,
+        traces,
+        async () => {
+          const active = await this.store.mutate(id, orgId, (current) => {
+            const run = current.runs.find((r) => r.id === runId);
+            if (
+              run?.status !== "RUNNING" ||
+              current.revision !== snapshot.revision ||
+              hold(current) ||
+              !agentStates.includes(current.status)
+            )
+              return false;
+            run.tools = traces.map((trace) => ({ ...trace }));
+            current.updatedAt = now();
+            return true;
+          });
+          ensure(active, 409, "AGENT_STALE", "El caso cambió durante la ejecución.");
+        },
+        this.deadlineAt,
+      );
+      const applied = await this.store.mutate(id, orgId, (current, slotFree) =>
         this.applyRun(current, snapshot, output, traces, slotFree),
       );
+      if (applied) {
+        const inquiry = equipmentInquiry(item.messages);
+        if (inquiry) await this.appendEquipmentHelp(id, orgId, snapshot.revision, inquiry);
+      }
     } catch (error) {
       await this.store.mutate(id, orgId, (current) => {
         const run = current.runs.find((candidate) => candidate.id === runId);
@@ -840,6 +1027,7 @@ export class Service {
       }
     }
     event(current, "AGENT_SUCCEEDED", { runId }, {}, true);
+    return true;
   }
 
   private async proposeOrder(
@@ -854,13 +1042,13 @@ export class Service {
         technician.availability.flatMap((window) => {
           const start = Math.max(earliest, Date.parse(window.start));
           const end = Date.parse(window.end);
-          return Array.from({ length: 8 }, (_, offset) => start + offset * hour)
+          return Array.from({ length: 168 }, (_, offset) => start + offset * hour)
             .filter((time) => time + hour <= end)
             .map((time) => ({ technicianId: technician.id, time }));
         }),
       )
       .sort((left, right) => left.time - right.time);
-    for (const slot of slots.slice(0, 32)) {
+    for (const slot of slots.slice(0, 168)) {
       const order = this.buildOrder(
         item,
         slot.technicianId,
@@ -1447,6 +1635,7 @@ export class Service {
       { name: "prepare-attachment", body, key },
       (item, actor) => {
         ensure(!terminal(item), 409, "CASE_TERMINAL", "El caso ya terminó.");
+        this.expireUploads(item);
         ensure(
           item.attachments.length < 12,
           409,
@@ -1458,6 +1647,8 @@ export class Service {
           mimeType: body.mimeType,
           size: body.size,
           state: "PENDING" as const,
+          reservedAt: now(),
+          expiresAt: new Date(Date.now() + 300000).toISOString(),
           uploadedBy: actor.id,
           hospitalVisible: actor.role === "HOSPITAL",
         };
@@ -1532,9 +1723,12 @@ export class Service {
           size: normalized.bytes.length,
           storageKey: key,
         });
-        current.revision++;
+        if (entry.hospitalVisible) current.revision++;
         event(current, "ATTACHMENT_ADDED", "SYSTEM", { attachmentId }, entry.hospitalVisible);
-        if (agentStates.includes(current.status) || current.status === "APPROVED") {
+        if (
+          entry.hospitalVisible &&
+          (agentStates.includes(current.status) || current.status === "APPROVED")
+        ) {
           this.onNewEvidence(
             current,
             {
@@ -1622,7 +1816,11 @@ function prepareReport(input: string) {
     validateServiceReport(input);
     return { content: cleanText(input), signals, withheld: false };
   } catch (error) {
-    if (!signals.length || !(error instanceof AppError) || error.code !== "PATIENT_DATA_DETECTED")
+    if (
+      !signals.length ||
+      !(error instanceof AppError) ||
+      !["PATIENT_DATA_DETECTED", "OUT_OF_SCOPE"].includes(error.code)
+    )
       throw error;
     return {
       content:

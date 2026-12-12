@@ -1,5 +1,6 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { fireEvent, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentActivity } from "@/components/AgentActivity";
 import { AgentMascotHelper } from "@/components/AgentMascot";
@@ -55,6 +56,25 @@ describe("Hospital and Coordination portals", () => {
       qrBtn?.click();
     });
     expect(onNavigate).toHaveBeenCalledWith("/r/demo-ultrago-200-ug2-001847");
+  });
+
+  it.each([
+    ["device_demo_v12", "V12-000112", "demo-monitor-v12-000112"],
+    ["device_demo_s4", "RP4-000111", "demo-respirapro-s4-rp4-000111"],
+  ])("identifica por serie y QR el equipo demo seleccionado %s", (id, serialNumber, qrToken) => {
+    const onNavigate = vi.fn();
+    const page = within(mount(<Identify demo={true} onNavigate={onNavigate} />));
+
+    fireEvent.change(page.getByLabelText("Equipo de demostración"), { target: { value: id } });
+    expect(page.getByLabelText("Número de serie")).toHaveAttribute("placeholder", serialNumber);
+    act(() => {
+      page.getByRole("button", { name: "Serie " + serialNumber }).click();
+    });
+    expect(onNavigate).toHaveBeenLastCalledWith("/serie/" + serialNumber);
+    act(() => {
+      page.getByRole("button", { name: "Probar QR de demostración" }).click();
+    });
+    expect(onNavigate).toHaveBeenLastCalledWith("/r/" + qrToken);
   });
 
   it("renders agent limitations notice and clearly distinguishes Hospital, Agent, and Coordinator messages", () => {

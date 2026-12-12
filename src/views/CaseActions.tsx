@@ -174,6 +174,7 @@ function DraftForm({
           <label className="field-label">
             Técnico
             <select
+              key={`${Boolean(roster)}:${data.order?.technicianId ?? ""}`}
               className="field"
               name="technician"
               defaultValue={data.order?.technicianId ?? ""}
@@ -198,8 +199,13 @@ function DraftForm({
               className="field"
               type="datetime-local"
               name="start"
-              min={localInput(Date.now())}
-              defaultValue={proposedStart ? localInput(proposedStart) : undefined}
+              min={localInput(Date.now() + 60000)}
+              defaultValue={localInput(
+                Math.max(
+                  proposedStart ? Date.parse(proposedStart) : 0,
+                  Math.ceil(Date.now() / 60000) * 60000 + 120000,
+                ),
+              )}
               required
             />
           </label>
@@ -209,8 +215,13 @@ function DraftForm({
               className="field"
               type="datetime-local"
               name="end"
-              min={localInput(Date.now())}
-              defaultValue={proposedEnd ? localInput(proposedEnd) : undefined}
+              min={localInput(Date.now() + 120000)}
+              defaultValue={localInput(
+                Math.max(
+                  proposedEnd ? Date.parse(proposedEnd) : 0,
+                  Math.ceil(Date.now() / 60000) * 60000 + 3720000,
+                ),
+              )}
               required
             />
           </label>
@@ -342,15 +353,23 @@ export function CaseActions({
                 )}
 
                 {order.status === "APPROVED" && coordinator && !held && (
-                  <button
-                    className="action"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(`${orderPath(order.id)}/schedule`, undefined, "Visita programada.")
-                    }
-                  >
-                    Programar visita
-                  </button>
+                  <>
+                    {Date.parse(order.scheduledStart) <= Date.now() && (
+                      <Feedback
+                        tone="neutral"
+                        message="La ventana propuesta venció. Edita el borrador y solicita una nueva aprobación antes de programar."
+                      />
+                    )}
+                    <button
+                      className="action"
+                      disabled={busy || Date.parse(order.scheduledStart) <= Date.now()}
+                      onClick={() =>
+                        void run(`${orderPath(order.id)}/schedule`, undefined, "Visita programada.")
+                      }
+                    >
+                      Programar visita
+                    </button>
+                  </>
                 )}
                 {order.status === "SCHEDULED" && technician && !held && (
                   <button
@@ -396,7 +415,13 @@ export function CaseActions({
                     </label>
                     <label className="field-label">
                       Repuestos utilizados, separados por comas
-                      <input className="field" name="parts" maxLength={2000} />
+                      <input
+                        className="field"
+                        name="parts"
+                        maxLength={2019}
+                        pattern="[^,]{1,100}(,[^,]{1,100}){0,19}"
+                        title="Hasta 20 repuestos, máximo 100 caracteres por elemento, separados por comas."
+                      />
                     </label>
                   </ActionForm>
                 )}
