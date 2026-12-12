@@ -43,7 +43,8 @@ describe('Gemini summary', () => {
     const fetcher = vi.fn(async () => ok(JSON.stringify({ summary: 'Sin imagen', symptoms: ['Sin imagen'], facts: ['no muestra imagen'] })));
     const result = await summarizeReports(reports, fetcher as unknown as typeof fetch);
     const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toContain('gemini-3.5-flash-lite:generateContent');
+    expect(url).toContain('gemini-3.8-flash:generateContent');
+    expect(JSON.parse(String(init?.body)).generationConfig.thinkingConfig.thinkingLevel).toBe('LOW');
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('test-key');
     expect(String(init.body)).not.toContain('Juan');
     expect(String(init.body)).not.toContain('inlineData');

@@ -1,6 +1,6 @@
 # Web research with the existing Gemini API
 
-The app keeps its current model (`gemini-3.5-flash-lite`), native generateContent
+The app uses Gemini 3.8 Flash (`gemini-3.8-flash`), the native generateContent
 endpoint and server-side `GEMINI_API_KEY`. No new provider, SDK or secret is needed.
 Google documents the built-in tool here:
 https://aistudio.google.com/docs/google-search?generate-content=true
@@ -43,8 +43,9 @@ to disable it without changing the existing key. This does not disable intake
 extraction or contextual safety conversation. No database migration is needed:
 the optional research fields are stored in the existing case JSON document.
 
-An eligible question normally uses three model requests: routing, grounded
-answer and safety review. Each request has a ten-second timeout. Google Search
+An eligible question normally uses three model requests for routing, a grounded
+answer and safety review. Routing and review use low thinking. The grounded
+answer uses medium thinking. Each request has a ten-second timeout. Google Search
 may have additional charges and project quotas; configure billing alerts in the
 existing Google project. A 403/429 or unsupported tool response degrades to an
 explicit unavailable message, with no provider/model substitution.

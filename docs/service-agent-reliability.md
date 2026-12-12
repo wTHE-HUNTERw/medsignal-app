@@ -2,10 +2,8 @@
 
 ## Provider and credentials
 
-This revision uses the project's existing `GEMINI_API_KEY`, existing Gemini
-`generateContent` endpoint and existing `gemini-3.5-flash-lite` model. It adds no
-API key, account, provider, secret store, billing relationship or runtime
-dependency. The inactive OpenAI extraction path has been removed.
+The agent calls Gemini 3.8 Flash (`gemini-3.8-flash`) through the existing
+`generateContent` API and server-side `GEMINI_API_KEY`.
 
 The current native Gemini path is preserved to avoid changing deployments.
 The repository's Lovable guidance mentions a gateway; confirm the deployment's
@@ -38,6 +36,10 @@ performs catalog reads, policy evaluation and approved service actions.
 - Run metadata distinguishes Gemini from local rules.
 - Photos remain private evidence for technical staff. They are not transmitted
   to a model; the hospital UI explicitly explains this limitation.
+- After a completed answer, the hospital can confirm it was clear or continue
+  in the same conversation. The choice stays in the browser tab and leaves
+  the case and its work order unchanged. Required questions and safety reviews
+  take precedence.
 
 ## Verification
 

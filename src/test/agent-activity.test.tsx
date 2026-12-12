@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentActivity } from "@/components/AgentActivity";
 import { Tracking } from "@/views/Hospital";
@@ -38,6 +38,28 @@ const data: PortalCase = {
   ],
   agentActivity: { status: "IDLE", runId: null, steps: [] },
 };
+const agentAnswer: PortalCase["messages"][number] = {
+  id: "agent-reply",
+  at: "2026-12-11T12:01:00Z",
+  author: "AGENT",
+  content: "El borrador de orden está pendiente de revisión por coordinación.",
+};
+const answeredCase: PortalCase = {
+  ...data,
+  status: "NEEDS_REVIEW",
+  messages: [...data.messages, agentAnswer],
+};
+
+function trackingPortal() {
+  return (
+    <Tracking
+      id={caseId}
+      session={{ id: "requester_demo", role: "HOSPITAL", token: "demo-hospital" }}
+      onNavigate={vi.fn()}
+    />
+  );
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -174,5 +196,50 @@ describe("Visible agent activity", () => {
       />,
     );
     expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe("Follow-up after an agent answer", () => {
+  function showCase(item: PortalCase) {
+    vi.mocked(useResource).mockReturnValue({
+      data: item,
+      loading: false,
+      error: undefined,
+      refresh: vi.fn(),
+    });
+  }
+
+  it("remembers the answer in this tab and offers to continue after a new reply", () => {
+    showCase(answeredCase);
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    const view = render(trackingPortal());
+
+    fireEvent.click(screen.getByRole("button", { name: "Me quedó clara" }));
+    expect(screen.queryByRole("button", { name: "Seguir con el agente" })).toBeNull();
+    view.unmount();
+    const reopened = render(trackingPortal());
+    expect(screen.queryByRole("button", { name: "Seguir con el agente" })).toBeNull();
+
+    showCase({
+      ...answeredCase,
+      messages: [...answeredCase.messages, { ...agentAnswer, id: "second-answer" }],
+    });
+    reopened.rerender(trackingPortal());
+    fireEvent.click(screen.getByRole("button", { name: "Seguir con el agente" }));
+    expect(screen.getByRole("textbox", { name: "Información adicional" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Seguir con el agente" })).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { ...answeredCase, status: "NEEDS_INFORMATION", question: "¿Tiene respaldo?" },
+    { ...answeredCase, status: "SAFETY_ESCALATED", safetyEscalated: true },
+    { ...answeredCase, status: "CLOSED" },
+    { ...answeredCase, messages: data.messages },
+  ] satisfies PortalCase[])("omits the optional prompt for status $status when appropriate", item => {
+    showCase(item);
+    render(trackingPortal());
+    expect(screen.queryByRole("button", { name: "Seguir con el agente" })).toBeNull();
   });
 });

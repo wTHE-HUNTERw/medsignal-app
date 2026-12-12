@@ -115,7 +115,7 @@ describe('Conversación de servicio', () => {
     expect(String(request[1].body)).toContain('Medical device service');
     expect(item.assessment?.summary).toBe('Falla parcial');
     expect(item.intake?.observedEvidence).toEqual(['La imagen va y viene']);
-    expect(item.runs.at(-1)?.model).toBe('gemini-3.5-flash-lite');
+    expect(item.runs.at(-1)?.model).toBe('gemini-3.8-flash');
   });
 
   it('consulta a Gemini para seguir un incidente sin liberar el bloqueo de seguridad', async () => {

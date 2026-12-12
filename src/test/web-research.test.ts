@@ -34,9 +34,11 @@ describe('Web research using existing Gemini', () => {
     expect(result?.content).toContain('[1]');
     expect(result?.research?.sources[0]?.title).toBe('IAEA');
     const [url, options] = fetcher.mock.calls[1]!;
-    expect(url).toContain('gemini-3.5-flash-lite:generateContent');
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(Array(3).fill(url));
+    expect(url).toContain('gemini-3.8-flash:generateContent');
     const body = JSON.parse(String(options?.body));
     expect(body.tools).toEqual([{ google_search: {} }]);
+    expect(body.generationConfig.thinkingConfig.thinkingLevel).toBe('MEDIUM');
     expect(JSON.stringify(body)).not.toMatch(/PRIVADO|SECRETA/);
     expect(options?.headers).toHaveProperty('x-goog-api-key', 'existing-test-key');
   });
