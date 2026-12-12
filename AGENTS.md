@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## MedService (migrated app)
+- The service API lives in src/lib/medservice/*.server.ts behind one catch-all route, src/routes/api/v1/$.ts; the browser calls it over REST (src/lib/api.ts). Why: keeps the original API contract (public/openapi.json) and role/case-token checks.
+- Cases are one jsonb document per row in public.service_requests, accessed only by server code with the admin client (RLS on, no client policies); writes use optimistic concurrency on `version`. Why: mirrors the original document store.
+- Analysis jobs run inside the request (handleApi awaits svc.drain()); no background timers. Why: the worker keeps no long-lived processes.
+- Panel sign-in uses the demo role tokens in config.server.ts; there are no user accounts. Why: the source app is a synthetic-data demo.
+- Photos go to the private `case-photos` bucket, checked by file signature, not re-encoded. Why: native image libraries do not run on the worker.
+- tsconfig: exactOptionalPropertyTypes off, lib ES2023. Why: ported domain code assigns undefined to optional fields and uses findLast.
+- Views that read sessionStorage while rendering are wrapped in ClientView (src/lib/app-context.tsx). Why: avoids hydration mismatches.
