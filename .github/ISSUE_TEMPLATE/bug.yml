@@ -1,0 +1,34 @@
+name: Reportar una falla
+description: Documenta un problema reproducible en el portal, el panel o la API.
+title: "[Falla] "
+body:
+  - type: markdown
+    attributes:
+      value: "Usa únicamente datos ficticios. Para problemas de seguridad, consulta SECURITY.md y avisa en privado."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área afectada
+      options:
+        - Portal del hospital
+        - Conversación y prioridad
+        - Panel y órdenes de servicio
+        - API y almacenamiento
+        - Sincronización o publicación
+        - Otra
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir el problema
+      description: Indica el entorno, el perfil usado y los pasos desde la pantalla inicial.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Resultado observado y resultado esperado
+      description: Si es una conversación, incluye el mensaje ficticio y la respuesta que recibiste.
+    validations:
+      required: true

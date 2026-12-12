@@ -1,0 +1,23 @@
+name: Proponer una mejora
+description: Describe una necesidad del hospital o del equipo de servicio.
+title: "[Mejora] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: ¿Quién necesita el cambio y qué dificultad encuentra?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: ¿Cómo debería funcionar?
+      description: Incluye un ejemplo con datos ficticios.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: ¿Cómo comprobaríamos que funciona?
+    validations:
+      required: true

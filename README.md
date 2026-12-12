@@ -1,44 +1,68 @@
+<p align="center">
+  <img src="docs/assets/medsignal.svg" width="100%" alt="MedSignal · Gestión de servicio técnico para equipos médicos" />
+</p>
+
+<p align="center">
+  <a href="https://bright-start-project-collective.lovable.app/"><strong>Abrir la demo</strong></a>
+  &nbsp; · &nbsp;
+  <a href="docs/arquitectura.md">Arquitectura</a>
+  &nbsp; · &nbsp;
+  <a href="CONTRIBUTING.md">Guía de colaboración</a>
+  &nbsp; · &nbsp;
+  <a href="https://lovable.dev/projects/c22e247e-ccd6-4720-b1ea-ca9e3654129d">Editor en Lovable</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/wTHE-HUNTERw/medsignal-app/actions/workflows/ci.yml"><img alt="Estado de las pruebas en main" src="https://github.com/wTHE-HUNTERw/medsignal-app/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+</p>
+
 # MedSignal
 
-Portal de demostración para reportar fallas de equipos biomédicos, revisar su prioridad y coordinar el servicio técnico.
+Cuando falla un equipo médico, el hospital necesita saber qué reportar y quién dará seguimiento. **MedSignal reúne la conversación, la prioridad y la orden de servicio en un solo caso**, desde la lectura del QR hasta el cierre de la visita.
 
-[Abrir la aplicación](https://bright-start-project-collective.lovable.app/) · [Editar en Lovable](https://lovable.dev/projects/c22e247e-ccd6-4720-b1ea-ca9e3654129d) · [Consultar OpenAPI](public/openapi.json)
+> [!IMPORTANT]
+> Esta aplicación es una demostración con perfiles compartidos. Usa solo datos ficticios. El chat no contacta a los servicios de emergencia.
 
-> Usa datos sintéticos. El panel tiene perfiles de demostración. El chat registra reportes y no llama a emergencias.
+## Prueba el flujo con un ultrasonido
 
-## Colaborar desde GitHub
+1. Entra al [portal del hospital](https://bright-start-project-collective.lovable.app/equipo) e identifica el **UltraGo 200** con la serie `UG2-001847`.
+2. Escribe *«El equipo no enciende»*. Cuando el agente pregunte si hay otro equipo disponible, responde *«No»*.
+3. El caso queda en **P2**. Conserva el folio y ábrelo en el [panel de servicio](https://bright-start-project-collective.lovable.app/panel) con el perfil de coordinación para revisar la orden.
 
-Este es el repositorio privado que sincroniza el proyecto de Lovable en ambos sentidos. El repositorio de instalación vacío se utiliza únicamente para limitar permisos.
+Los reportes de la demo se guardan en una bandeja compartida. Para probar sin crear casos allí, ejecuta [las pruebas locales](src/test/conversation.test.ts).
 
-1. Clona el proyecto, actualiza `main` y crea una rama para tu cambio.
-2. Ejecuta las pruebas y compila. Abre un pull request hacia `main` y revisa el resultado con el equipo.
-3. Al integrar el cambio, Lovable actualiza la vista previa. Los cambios hechos desde su editor también llegan a GitHub. Evita reescribir el historial de `main`.
-4. Para actualizar el sitio público, alguien con permiso de publicación debe revisar la vista previa y elegir **Publicar → Publicar cambios** en Lovable. El acceso al repositorio y los permisos de Lovable se administran por separado.
+## Cómo se determina la prioridad
+
+| Prioridad | Situación reportada | Siguiente paso |
+| --- | --- | --- |
+| **P1 · Crítica** | Hay una señal de riesgo, como humo o una descarga eléctrica. | Se detienen las preguntas rutinarias y la programación hasta la revisión de seguridad. |
+| **P2 · Alta** | El equipo está fuera de servicio y no existe respaldo. | Coordinación revisa la intervención. |
+| **P3 · Media** | La falla es parcial o hay un equipo de respaldo. | Coordinación evalúa la visita. |
+| **P4 · Baja** | La solicitud no afecta el funcionamiento, como un mantenimiento preventivo. | El equipo revisa la solicitud ordinaria. |
+
+El servidor comprueba primero las señales de peligro. Para otros reportes, Gemini puede extraer datos del texto filtrado. Si faltan datos, el agente hace hasta dos preguntas y deja lo que siga pendiente para revisión humana. [Ver las reglas y sus pruebas →](docs/arquitectura.md)
 
 ## Desarrollo local
 
-El proyecto utiliza React, TanStack Start y TypeScript. Para instalar y probar con Node.js 24 y npm, ejecuta lo siguiente.
+Usa **Node.js 24** y **Bun 1.4.5**. Bun instala las versiones de `bun.lock` y npm ejecuta los scripts.
 
 ```sh
 git clone https://github.com/wTHE-HUNTERw/medsignal-app.git
 cd medsignal-app
-npm install --legacy-peer-deps --no-package-lock
-npm test
-npm run build
+bun install --frozen-lockfile
+npm run check
 npm run dev
 ```
 
-Las pruebas de conversación usan almacenamiento simulado. Para ejecutar el servicio completo se necesita un entorno de desarrollo con la configuración de Supabase y `APP_SIGNING_SECRET`. Configura los secretos solo en el servidor. No incluyas claves privadas en el código, en variables `VITE_*` ni en commits.
+La verificación local ejecuta TypeScript, Vitest y la compilación sin claves privadas. Para trabajar con casos y fotos, consulta la [configuración del servidor](docs/desarrollo.md).
 
-## Dónde hacer cambios
+## Guía del repositorio
 
-| Área | Ruta |
+| Para trabajar en… | Empieza aquí |
 | --- | --- |
-| Seguimiento, reportes y panel | [src/views](src/views) |
-| Componentes compartidos | [src/components](src/components) |
-| Reglas de seguridad y prioridades | [domain.ts](src/lib/medservice/domain.ts) |
-| Conversación y análisis | [agent.server.ts](src/lib/medservice/agent.server.ts) y [service.server.ts](src/lib/medservice/service.server.ts) |
-| Resumen y extracción con Gemini | [gemini.server.ts](src/lib/medservice/gemini.server.ts) |
-| Pruebas | [src/test](src/test) |
+| Portal, panel y navegación | [Vistas](src/views) · [Componentes](src/components) · [Rutas](src/routes) |
+| Conversación y prioridad | [Agente](src/lib/medservice/agent.server.ts) · [Reglas](src/lib/medservice/domain.ts) · [Gemini](src/lib/medservice/gemini.server.ts) |
+| API y persistencia | [Rutas HTTP](src/lib/medservice/http.server.ts) · [Servicio](src/lib/medservice/service.server.ts) · [Almacenamiento](src/lib/medservice/store.server.ts) |
+| Pruebas y entrega | [Vitest](src/test) · [GitHub Actions](.github/workflows/ci.yml) · [Publicación](CONTRIBUTING.md#publicar-en-lovable) |
 
-El servidor comprueba las señales de peligro antes de consultar al modelo. Ante un riesgo conocido, detiene las preguntas y escala a P1 para revisión humana. En reportes ordinarios, Gemini recibe texto filtrado y propone hechos estructurados. Si falta `GEMINI_API_KEY` o falla la consulta, se usan reglas locales. Las fotos quedan fuera de esa consulta.
+**GitHub y Lovable** sincronizan la rama `main` en ambos sentidos. La versión pública cambia cuando un editor elige **Publicar cambios** en Lovable.

@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="420" viewBox="0 0 1440 420" role="img" aria-labelledby="title desc">
+  <title id="title">MedSignal</title>
+  <desc id="desc">Servicio técnico de equipos biomédicos. Un monitor de cabecera ilustrado con tres trazos de señal.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".25">
+      <stop stop-color="#071426"/><stop offset=".58" stop-color="#0a2550"/><stop offset="1" stop-color="#07499a"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#2489fc" stop-opacity=".7"/><stop offset="1" stop-color="#0761ea" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="body" x2=".35" y2="1">
+      <stop stop-color="#fff"/><stop offset=".6" stop-color="#d8e7f7"/><stop offset="1" stop-color="#acc6e1"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#b3d4f8"/><stop offset=".16" stop-color="#6c98c5"/><stop offset="1" stop-color="#31588c"/>
+    </linearGradient>
+    <linearGradient id="screen" x2=".7" y2="1">
+      <stop stop-color="#132d4e"/><stop offset="1" stop-color="#031222"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.25" fill="#b1dcff" opacity=".29"/>
+    </pattern>
+    <pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse">
+      <path d="M15 0H0V15" fill="none" stroke="#a3d8ff" stroke-opacity=".15"/>
+    </pattern>
+    <path id="wave" d="M0 0h11q5 -8 10 0h6l4 5 6 -29 5 37 5 -13h7q8 -13 16 0h10"/>
+    <path id="swoop" d="M0 0c10 0 10 -25 18 -25s9 20 15 15 6 11 19 10"/>
+    <path id="vent" d="M0 0l19 -6" stroke="#173e71" stroke-width="3" stroke-linecap="round"/>
+  </defs>
+  <rect width="1440" height="420" rx="22" fill="url(#bg)"/>
+  <ellipse cx="1110" cy="193" rx="449" ry="345" fill="url(#light)"/>
+  <path d="M700 0h715q25 0 25 25v370q0 25 -25 25H700Z" fill="url(#dots)"/>
+  <g stroke="#8ac6ff" fill="none" opacity=".35">
+    <ellipse cx="1110" cy="333" rx="287" ry="65"/>
+    <ellipse cx="1110" cy="333" rx="244" ry="50" stroke-dasharray="4 7"/>
+    <path d="M765 105h96l70 70h79m160 -25h120l44 -44h76m-140 163h98l36 36"/>
+    <circle cx="765" cy="105" r="5"/><circle cx="1410" cy="106" r="5"/><circle cx="1368" cy="269" r="5"/>
+  </g>
+  <g transform="translate(86 73)">
+    <rect width="56" height="56" fill="#57efd7" rx="14"/>
+    <path d="M9 31h9l6 -15 8 24 6 -15 4 6h5" stroke="#071a33" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <g font-family="Arial, Helvetica, sans-serif">
+      <text x="79" y="36" font-size="21" font-weight="700" letter-spacing="4" fill="#87f7e4">INGENIERÍA BIOMÉDICA</text>
+      <text x="-5" y="181" fill="#fff" font-size="128" font-weight="700" letter-spacing="-6">MedSignal</text>
+      <text x="2" y="242" font-size="34" fill="#d4e6ff">Gestión de servicio técnico</text>
+      <text x="2" y="284" font-size="34" fill="#d4e6ff">para equipos médicos</text>
+    </g>
+  </g>
+  <g transform="matrix(1 .105 0 1 904 64)">
+    <ellipse cx="189" cy="264" rx="192" ry="31" fill="#051e48" opacity=".55"/>
+    <path d="M83 254l72 -23h124l12 12 -57 23H86Z" fill="#608bb8"/>
+    <rect x="79" y="251" width="162" height="12" rx="6" fill="url(#body)"/>
+    <path d="M120 200h92v55h-92Z" fill="url(#edge)"/>
+    <path d="M93 0v-18q0 -12 12 -12h118q12 0 12 12V0" stroke="#89afdc" stroke-width="14" fill="none"/>
+    <path d="M89 0v-17q0 -10 12 -10h117q12 0 12 10V0" stroke="#d5eafa" stroke-width="9" fill="none"/>
+    <path d="M13 1l51 -20q8 -3 18 -3h282q24 0 24 24v169q0 20 -17 28l-45 22 -30 -10V6Z" fill="url(#edge)"/>
+    <path d="M10 4l55 -24q5 -2 16 -2h279q14 0 20 7L329 9Z" fill="#afcef1"/>
+    <g transform="translate(353 40)">
+      <use href="#vent"/><use href="#vent" y="9"/><use href="#vent" y="18"/><use href="#vent" y="27"/>
+      <use href="#vent" y="36"/><use href="#vent" y="45"/><use href="#vent" y="54"/><use href="#vent" y="63"/>
+    </g>
+    <rect width="342" height="224" rx="25" fill="url(#body)" stroke="#d7ebff" stroke-width="2"/>
+    <rect x="13" y="12" width="315" height="170" rx="15" fill="#071529"/>
+    <rect x="22" y="21" width="297" height="152" rx="9" fill="url(#screen)"/>
+    <rect x="29" y="33" width="216" height="131" fill="url(#grid)"/>
+    <path d="M252 33v132M31 80h278M31 125h278" fill="none" stroke="#346085" opacity=".6"/>
+    <g fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3">
+      <g transform="translate(34 60) scale(.86 1)" stroke="#5bffd5">
+        <use href="#wave"/><use href="#wave" x="80"/><use href="#wave" x="160"/>
+      </g>
+      <g transform="translate(34 114)" stroke="#60caff">
+        <use href="#swoop"/><use href="#swoop" x="52"/><use href="#swoop" x="104"/><use href="#swoop" x="156"/>
+      </g>
+      <path d="M34 148q13 -22 26 0t26 0 26 0 26 0 26 0 26 0 26 0 26 0" stroke="#ffbb72"/>
+    </g>
+    <g font-family="monospace" font-weight="bold" font-size="34">
+      <text x="262" y="68" fill="#5bffd5">72</text>
+      <text x="262" y="114" fill="#60caff">98</text>
+      <text x="262" y="159" fill="#ffbb72">16</text>
+    </g>
+    <circle cx="35" cy="202" r="8" fill="#163868"/><circle cx="35" cy="202" r="4" fill="#16e8aa"/>
+    <path d="M65 202h20m17 0h20m17 0h20" stroke="#7398be" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="298" cy="201" r="15" fill="#426898"/><circle cx="296" cy="200" r="12" fill="#e9f6ff"/>
+    <path d="M296 190v5" stroke="#315a91" stroke-width="3"/>
+  </g>
+</svg>

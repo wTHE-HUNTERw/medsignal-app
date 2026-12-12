@@ -15,6 +15,13 @@ dist-ssr
 .tanstack/**
 .nitro
 *.local
+coverage/
+*.tsbuildinfo
+
+# El .env publicado por Lovable contiene únicamente configuración pública.
+.env.*
+!.env.example
+.dev.vars.*
 
 # Wrangler / Cloudflare
 .wrangler/

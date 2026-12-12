@@ -1,5 +1,6 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "medsignal-app",
+  "description": "Portal de demostración para la gestión de servicio técnico de equipos biomédicos",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -11,6 +12,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test && npm run build",
     "test:watch": "vitest"
   },
   "overrides": {

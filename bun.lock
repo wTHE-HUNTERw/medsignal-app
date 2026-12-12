@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "tanstack_start_ts",
+      "name": "medsignal-app",
       "dependencies": {
         "@fontsource/barlow": "^5.3.1",
         "@fontsource/barlow-condensed": "^5.3.1",
