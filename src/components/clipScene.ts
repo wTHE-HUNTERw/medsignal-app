@@ -173,7 +173,7 @@ export function mountClipScene(canvas: HTMLCanvasElement, readPose: () => ClipPo
     const moodLift = pose.mood === "guiding" || pose.mood === "success" ? 0.04 : 0;
     const damp = (value: number, target: number) => animate ? MathUtils.damp(value, target, 8, dt) : target;
     // Keep the wire steady when idle. The eyes track first and the body follows slowly.
-    const maxTurn = MathUtils.degToRad(6) * dt;
+    const maxTurn = MathUtils.degToRad(4) * dt;
     const turn = (value: number, target: number) => {
       if (!animate) return target;
       const next = MathUtils.damp(value, target, 1.8, dt);

@@ -7,9 +7,7 @@ type Segment = { length: number; pointAt: (progress: number) => Point };
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const damp = (value: number, goal: number, rate: number, dt: number) =>
   value + (goal - value) * (1 - Math.exp(-rate * dt));
-const pointerRange = 390;
-const fullAttentionRange = 150;
-const pointerReach = 148;
+const followSpeed = 40;
 
 function perimeter(left: number, top: number, right: number, bottom: number) {
   const radius = Math.min(76, (right - left) * 0.24, (bottom - top) * 0.24);
@@ -91,8 +89,8 @@ export function useClipRoaming({
     const top = Math.min(bottom, compact ? 76 : 88);
     const track = perimeter(left, top, right, bottom);
     const position = { ...anchor };
-    const cruisingSpeed = compact ? 46 : clamp(track.length / 55, 50, 78);
-    const pointerClearance = Math.max(width, height) / 2 + 16;
+    const cruisingSpeed = compact ? 22 : clamp(track.length / 115, 24, 30);
+    const pointerClearance = Math.max(width, height) / 2 + 12;
     let pointer: Point | undefined;
     let frame = 0;
     let previousTime = 0;
@@ -109,7 +107,7 @@ export function useClipRoaming({
       const dx = pointer.x - position.x - width / 2;
       const dy = pointer.y - position.y - height / 2;
       const gap = Math.max(1, Math.hypot(dx, dy));
-      const attention = Math.min(gap / 86, 1, 350 / gap);
+      const attention = Math.min(gap / 75, 1);
       travel.current.gaze = { x: dx / gap * attention, y: dy / gap * attention };
     }
 
@@ -130,40 +128,29 @@ export function useClipRoaming({
       }
 
       remainingDelay = Math.max(0, remainingDelay - dt);
-      const target = remainingDelay ? { ...anchor } : track.at(distance);
-      let pace = cruisingSpeed;
-
-      // Slow the tour as the clip approaches the pointer. Use the current
-      // clip position for attention so it can stay nearby instead of passing by.
+      let target: Point;
       if (pointer) {
-        const pointerDistance = Math.hypot(
-          pointer.x - position.x - width / 2,
-          pointer.y - position.y - height / 2,
-        );
-        const falloff = clamp((pointerDistance - fullAttentionRange) / (pointerRange - fullAttentionRange), 0, 1);
-        const attention = 1 - falloff * falloff * (3 - 2 * falloff);
-        const dx = pointer.x - target.x - width / 2;
-        const dy = pointer.y - target.y - height / 2;
+        // Follow anywhere in the viewport and leave space around the pointer.
+        const dx = pointer.x - position.x - width / 2;
+        const dy = pointer.y - position.y - height / 2;
         const gap = Math.hypot(dx, dy);
-        if (gap > pointerClearance) {
-          const reach = Math.min(pointerReach, gap - pointerClearance) * attention;
-          target.x += dx / gap * reach;
-          target.y += dy / gap * reach;
-        }
-        pace *= 1 - 0.82 * attention;
-      }
-
-      if (!remainingDelay) {
-        speed = damp(speed, pace, 2.7, dt);
+        const fraction = gap > pointerClearance ? 1 - pointerClearance / gap : 0;
+        target = { x: position.x + dx * fraction, y: position.y + dy * fraction };
+        speed = 0;
+      } else if (!remainingDelay) {
+        speed = damp(speed, cruisingSpeed, 2, dt);
         distance += speed * dt;
+        target = track.at(distance);
+      } else {
+        target = anchor;
       }
 
       const lastX = position.x;
       const lastY = position.y;
-      const dx = damp(lastX, clamp(target.x, left, right), 3.8, dt) - lastX;
-      const dy = damp(lastY, clamp(target.y, top, bottom), 3.8, dt) - lastY;
+      const dx = damp(lastX, clamp(target.x, left, right), 1.8, dt) - lastX;
+      const dy = damp(lastY, clamp(target.y, top, bottom), 1.8, dt) - lastY;
       const step = Math.hypot(dx, dy);
-      const maxStep = (cruisingSpeed + 34) * dt;
+      const maxStep = (pointer ? followSpeed : cruisingSpeed) * dt;
       const scale = step > maxStep ? maxStep / step : 1;
       position.x += dx * scale;
       position.y += dy * scale;
