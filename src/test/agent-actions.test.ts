@@ -12,7 +12,7 @@ const result = (value: unknown) => Response.json({ candidates: [{ finishReason: 
 const config: Config = { demo: true, signingSecret: 'test-only', credentials: new Map(), catalog: demoCatalog };
 const summary = { summary: 'Sin imagen', symptoms: ['Sin imagen'], facts: ['no muestra imagen'], impact: 'UNAVAILABLE', backup: 'NO', danger: 'NONE', actionsAlreadyTaken: [], affectedTransducers: 'ALL' };
 
-function fixture(catalog = demoCatalog) {
+function fixture(catalog = demoCatalog, failDraftCommit = false) {
   let stored: ServiceCase;
   const store = {
     create(item: ServiceCase) { stored = structuredClone(item); return { item: structuredClone(item), created: true }; },
@@ -20,6 +20,7 @@ function fixture(catalog = demoCatalog) {
     async mutate<T>(_id: string, _org: string, fn: (item: ServiceCase, free: () => Promise<boolean>) => T | Promise<T>) {
       const copy = structuredClone(stored);
       const output = await fn(copy, async () => true);
+      if (failDraftCommit && copy.order && !stored.order) throw new Error('Simulated draft commit failure');
       stored = copy;
       return output;
     },
@@ -117,5 +118,18 @@ describe('Action-oriented service agent', () => {
     expect(item.approvals).toEqual([]);
     expect(item.messages.at(-1)?.content).toContain('no encontré un técnico');
     expect(agentActivity(item).status).toBe('WAITING_FOR_REVIEW');
+  });
+
+  it('never marks an uncommitted draft as a completed action', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const f = fixture(demoCatalog, true);
+    await f.service.createBySerial('UG2-001847', {}, { description: 'El equipo no funciona. Sin respaldo.' });
+    await f.service.drain();
+    const item = f.get();
+    expect(item.order).toBeUndefined();
+    expect(item.approvals).toEqual([]);
+    expect(item.runs.at(-1)?.status).toBe('FAILED');
+    expect(item.runs.at(-1)?.tools.some(t => t.name === 'prepare_work_order')).toBe(false);
+    expect(agentActivity(item).status).toBe('FAILED');
   });
 });
