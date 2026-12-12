@@ -70,6 +70,7 @@ export const assessment = object({
     evidenceAgainst: strings, sourceReferences: strings,
   })), nextBestQuestion: nullable(Type.String()), proposedAction: Type.String(), requiredCertification: Type.String(),
   possiblePartNumbers: strings, requiresHumanReview: Type.Boolean(),
+  aiSummary: Type.Optional(object({ source: choice(['GEMINI', 'RULES']), summary: Type.String(), symptoms: strings, facts: strings })),
 });
 export const detail = object({
   ...portalFields, contract: nullable(object({

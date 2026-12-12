@@ -5,6 +5,7 @@ import {
   AppError, cleanText, ensure, impacts, normalize, safetySignals,
   type ApprovedDocument, type Assessment, type Device, type Intake, type ServiceCase, type ToolTrace,
 } from './domain';
+import { summarizeReports } from './gemini.server';
 
 export type Skill = {
   name: 'medical-device-service'; version: string; instructions: string; external: boolean;
@@ -161,6 +162,8 @@ export class Agent {
         : 'Preparar revisión presencial por un técnico certificado.',
       requiredCertification: device.certification, possiblePartNumbers: parts.map(part => part.number),
       requiresHumanReview: true,
+      // Gemini only summarizes; priority, escalation and approvals stay deterministic above.
+      aiSummary: await summarizeReports(messages),
     };
     return { intake, assessment, contract, history, documents: matchingDocuments, technicians, parts };
   }

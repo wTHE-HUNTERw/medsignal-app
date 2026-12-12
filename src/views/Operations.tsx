@@ -172,6 +172,16 @@ export function CaseWorkspace({ session, id, order, onNavigate }: Navigation & {
         <Panel title="Reporte y análisis">
           {data.assessment && <>
             <p className="mb-3 font-semibold">{data.assessment.summary}</p>
+            {data.assessment.aiSummary && <div className="mb-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Resumen {data.assessment.aiSummary.source === 'GEMINI' ? 'generado con Gemini' : 'por reglas'}
+              </p>
+              <p className="mb-2">{data.assessment.aiSummary.summary}</p>
+              {data.assessment.aiSummary.symptoms.length > 0 && <ul className="list-disc pl-5 text-sm">
+                {data.assessment.aiSummary.symptoms.map((symptom, index) => <li key={index}>{symptom}</li>)}</ul>}
+              {data.assessment.aiSummary.facts.length > 0 && <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
+                {data.assessment.aiSummary.facts.map((fact, index) => <li key={index}>{fact}</li>)}</ul>}
+            </div>}
             <p className="mb-3 text-slate-700">{data.assessment.proposedAction}</p>
             <ul className="mb-3 list-disc space-y-2 pl-5">{data.assessment.hypotheses.map(hypothesis =>
               <li key={hypothesis.label}>{hypothesis.label}

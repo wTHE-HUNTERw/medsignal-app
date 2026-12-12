@@ -42,6 +42,7 @@ export type Assessment = {
   }[];
   nextBestQuestion: string | null; proposedAction: string; requiredCertification: string;
   possiblePartNumbers: string[]; requiresHumanReview: boolean;
+  aiSummary?: { source: 'GEMINI' | 'RULES'; summary: string; symptoms: string[]; facts: string[] };
 };
 export type Attachment = {
   id: string; mimeType: string; size: number; uploadedBy: string; hospitalVisible: boolean;
