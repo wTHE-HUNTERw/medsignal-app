@@ -15,7 +15,20 @@ type Command = { key?: string; name: string; body?: unknown };
 type Change<T> = (item: ServiceCase, actor: Actor, slotFree: (order: WorkOrder) => Promise<boolean>) => T | Promise<T>;
 type ApprovalDecision = 'APPROVED' | 'REJECTED';
 type Report = { description?: string; deferAnalysis?: boolean };
-const SAFETY_REPLY = 'Detectamos una posible condición de riesgo. Deje de usar el equipo, desconéctelo si es seguro hacerlo y aléjese del área. El caso se escaló como P1 a seguridad y un coordinador le contactará.';
+function safetyReply(item: ServiceCase, followUp = false) {
+  const codes = new Set(item.safetySignals?.map(signal => signal.code));
+  const danger = codes.has('EXPLOSION') ? 'una posible explosión'
+    : codes.has('SMOKE_OR_FIRE') ? 'posible humo o fuego'
+    : codes.has('ELECTRICAL_SHOCK') ? 'un posible riesgo eléctrico'
+    : codes.has('PERSON_AT_RISK') || codes.has('DEATH_OR_SERIOUS_DETERIORATION') ? 'posible peligro para las personas'
+    : null;
+  const notice = followUp ? 'Registré tu mensaje. El caso sigue en P1 para revisión de seguridad.'
+    : 'Lamento lo ocurrido. El caso se escaló a seguridad con prioridad P1.';
+  const advice = danger
+    ? 'Hay indicios de ' + danger + '. Aléjense del área si es seguro y no manipulen el equipo. Activen el protocolo de emergencia del hospital y llamen desde un lugar seguro al 911 en México o al número local de emergencias. No esperen al chat.'
+    : 'No manipulen el equipo. Avisen al responsable de seguridad del hospital. Si hay peligro inmediato, activen el protocolo de emergencia y llamen al número local de emergencias desde un lugar seguro.';
+  agentReply(item, notice + ' ' + advice);
+}
 
 function agentReply(item: ServiceCase, content: string) {
   const last = item.messages.at(-1);
@@ -147,7 +160,7 @@ export class Service {
     event(item, 'CASE_CREATED', actor, { ref: item.ref }, true);
     const signals = report?.signals ?? [];
     if (!body.deferAnalysis || signals.length) transition(item, 'INTAKE', actor);
-    if (signals.length) { escalate(item, actor, signals); agentReply(item, SAFETY_REPLY); }
+    if (signals.length) { escalate(item, actor, signals); safetyReply(item); }
     const stored = await this.store.create(item);
     if (stored.item.status === 'INTAKE') this.enqueue(id, device.orgId);
     return { created: stored.created, caseToken: this.trackingToken(stored.item), ...this.portal(stored.item) };
@@ -216,7 +229,14 @@ export class Service {
       item.messages.push({ id: randomUUID(), at: now(), content: report.content, author: 'HOSPITAL' });
       item.revision++;
       event(item, 'REPORT_UPDATED', actor, {}, true);
-      this.onNewEvidence(item, actor, report.signals);
+      // Revisit older reports missed by previous rules, without reopening cleared incidents.
+      const signals = report.signals.length || hold(item) || item.safetyCleared ? report.signals
+        : safetySignals(item.messages.filter(m => m.author === 'HOSPITAL').map(m => m.content));
+      this.onNewEvidence(item, actor, signals);
+      if (!signals.length && hold(item)) safetyReply(item, true);
+      else if (!signals.length && !item.analysisPending && item.status !== 'DRAFT') {
+        agentReply(item, 'Añadí tu mensaje al caso para que el equipo de servicio lo tenga en cuenta.');
+      }
       return { id: item.id, status: item.status, orgId: item.orgId };
     });
     if (result.status === 'INTAKE') this.enqueue(id, result.orgId);
@@ -227,7 +247,7 @@ export class Service {
     if (signals.length) {
       if (item.status === 'DRAFT') transition(item, 'INTAKE', actor);
       escalate(item, actor, signals);
-      agentReply(item, SAFETY_REPLY);
+      safetyReply(item);
       return;
     }
     if (hold(item) || item.status === 'DRAFT') return;
@@ -318,7 +338,12 @@ export class Service {
         const run = current.runs.find(candidate => candidate.id === runId);
         if (run?.status !== 'RUNNING') return;
         run.status = current.revision === item.revision ? 'FAILED' : 'STALE';
-        if (run.status === 'FAILED') current.analysisPending = false;
+        if (run.status === 'FAILED') {
+          current.analysisPending = false;
+          if (!hold(current) && current.messages.at(-1)?.author === 'HOSPITAL') {
+            agentReply(current, 'Tu mensaje quedó registrado. No pude completar el análisis automático. Contacta a coordinación para el seguimiento.');
+          }
+        }
         run.completedAt = now();
         run.errorCode = error instanceof AppError ? error.code : 'AGENT_ERROR';
         run.tools = traces;
@@ -351,7 +376,7 @@ export class Service {
     current.priority = current.priorityOverride ?? (current.safetyEscalated ? 'P1' : calculatePriority(output.intake));
     if (output.intake.safetySignals.length) {
       escalate(current, { runId }, output.intake.safetySignals);
-      agentReply(current, SAFETY_REPLY);
+      safetyReply(current);
     } else {
       const question = output.assessment.nextBestQuestion;
       const alreadyAsked = current.messages.some(entry => entry.author === 'AGENT' && entry.content === question);
@@ -360,7 +385,14 @@ export class Service {
       } else {
         const wasWaiting = ['INTAKE', 'NEEDS_INFORMATION'].includes(current.status);
         if (wasWaiting) transition(current, 'TRIAGED', { runId });
-        if (wasWaiting) agentReply(current, 'Gracias, recibimos su información. Un coordinador revisará el caso y le confirmará los siguientes pasos.');
+        if (wasWaiting && current.messages.at(-1)?.author === 'HOSPITAL') {
+          const impact = output.intake.operationalImpact;
+          const detail = impact === 'UNAVAILABLE' ? ' que el equipo quedó fuera de servicio'
+            : impact === 'DEGRADED' ? ' una falla parcial' : ' tu reporte';
+          agentReply(current, 'Gracias. Registré' + detail + '. ' + (current.priority
+            ? 'El caso queda en ' + current.priority + ' para revisión de coordinación.'
+            : 'Coordinación revisará la información para definir la prioridad.'));
+        }
         if (current.status === 'TRIAGED') transition(current, 'NEEDS_REVIEW', { runId });
         current.question = undefined;
         const order = current.priority ? await this.proposeOrder(current, output.technicians, slotFree) : undefined;

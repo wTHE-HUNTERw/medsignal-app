@@ -37,4 +37,4 @@ use the editor.
 - Photos go to the private `case-photos` bucket, checked by file signature, not re-encoded. Why: native image libraries do not run on the worker.
 - tsconfig: exactOptionalPropertyTypes off, lib ES2023. Why: ported domain code assigns undefined to optional fields and uses findLast.
 - Views that read sessionStorage while rendering are wrapped in ClientView (src/lib/app-context.tsx). Why: avoids hydration mismatches.
-- Gemini (gemini-3.5-flash-lite, native generateContent, GEMINI_API_KEY) only writes assessment.aiSummary inside Agent.run (src/lib/medservice/gemini.server.ts); text only, redacted, JSON-validated, rules fallback. Why: priority, escalation, approvals and closure must stay deterministic; no AI route is exposed.
+- Gemini (gemini-3.5-flash-lite, native generateContent, GEMINI_API_KEY) returns a summary and validated observations about operational impact, backup availability and possible danger. Keep the request text-only and filtered. The server checks known hazards first, applies the priority rules, and controls escalation, approvals and closure. Preserve the local fallback and do not expose a standalone AI route.

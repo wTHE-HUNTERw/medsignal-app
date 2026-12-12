@@ -56,7 +56,6 @@ export function SiteFooter({ onNavigate }: Navigation) {
       <nav className="flex flex-wrap gap-x-5 gap-y-3 text-base" aria-label="Enlaces de pie de página">
         <Link to="/equipo" onNavigate={onNavigate} className="hover:underline">Reportes del hospital</Link>
         <Link to="/panel" onNavigate={onNavigate} className="hover:underline">Panel de servicio</Link>
-        <a href="/openapi.json" className="hover:underline">Contrato de la API</a>
       </nav>
     </div>
   </footer>;

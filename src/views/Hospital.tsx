@@ -6,7 +6,8 @@ import {
 } from '@/lib/api';
 import { trackCase, trackedCases, type Session } from '@/lib/session';
 import { messageOf, useResource } from '@/lib/useResource';
-import { activeSafety, dateLabel, DeviceFacts, Feedback, Loading, Panel, priorityName, StatusChip, terminal, Workspace } from '@/components/Workspace';
+import { dateLabel, DeviceFacts, Feedback, Loading, Panel, priorityName, StatusChip, terminal, Workspace } from '@/components/Workspace';
+import { SafetyNotice } from '@/components/SafetyNotice';
 
 const demoQr = '/r/demo-ultrago-200-ug2-001847';
 type Navigation = { onNavigate: (path: string) => void };
@@ -213,7 +214,7 @@ export function Tracking({ id, session, onNavigate }: Navigation & { id: string;
         {(warning || success || error) && <div className="space-y-3">
           <Feedback message={warning || error} /><Feedback tone="success" message={success} />
         </div>}
-        {activeSafety(data.status) && <Feedback message="El caso está escalado a seguridad. La programación queda detenida hasta la revisión autorizada." />}
+        <SafetyNotice data={data} />
         <Panel title="Estado del servicio">
           <div className="flex flex-wrap items-center gap-3"><StatusChip status={data.status} /><span className="font-semibold">{priorityName(data.priority)}</span></div>
           {data.schedule && <p className="mt-4">Visita programada de {dateLabel(data.schedule.start, data.device.timezone)} a {dateLabel(data.schedule.end, data.device.timezone)}.</p>}
@@ -223,7 +224,7 @@ export function Tracking({ id, session, onNavigate }: Navigation & { id: string;
           {data.notifications.map(item => <p key={item.id} className="mt-4 rounded-lg bg-blue-50 p-3 text-blue-950">{item.message}</p>)}
         </Panel>
         <Panel title="Conversación">
-          <ol className="mb-5 space-y-4">{data.messages.map(message => <li key={message.id} className="rounded-lg bg-slate-100 p-3">
+          <ol aria-live="polite" className="mb-5 space-y-4">{data.messages.map(message => <li key={message.id} className="rounded-lg bg-slate-100 p-3">
             <p className="text-sm font-semibold">{ { HOSPITAL: 'Hospital', AGENT: 'Agente de servicio', COORDINATOR: 'Coordinación' }[message.author]} · {dateLabel(message.at)}</p>
             <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{message.content}</p>
           </li>)}</ol>

@@ -5,7 +5,7 @@ import {
   AppError, cleanText, ensure, impacts, normalize, safetySignals,
   type ApprovedDocument, type Assessment, type Device, type Intake, type ServiceCase, type ToolTrace,
 } from './domain';
-import { summarizeReports } from './gemini.server';
+import { rulesSummary, summarizeReports } from './gemini.server';
 
 export type Skill = {
   name: 'medical-device-service'; version: string; instructions: string; external: boolean;
@@ -31,13 +31,34 @@ const modelSchema = JSON.parse(JSON.stringify(schema), (_key, value) =>
   value && typeof value === 'object' && 'const' in value
     ? { type: value.type, enum: [value.const] } : value);
 
+const impactQuestion = '¿El equipo quedó completamente fuera de servicio?';
+const backupQuestion = '¿Tienen disponible otro equipo para continuar la operación?';
+const transducerQuestion = '¿La falla afecta a todos los transductores?';
+
+function contextualReports(history: ServiceCase['messages']) {
+  return history.flatMap(({ author, content }, index) => {
+    if (author !== 'HOSPITAL') return [];
+    const previous = history[index - 1];
+    const answer = normalize(content).trim().match(/^(si|no)[.! ]*$/);
+    if (previous?.author !== 'AGENT' || !answer) return [content];
+    const yes = answer[1] === 'si';
+    switch (previous.content) {
+      case impactQuestion: return [yes ? 'Quedó fuera de servicio.' : 'No quedó totalmente inoperativo.'];
+      case backupQuestion: return [yes ? 'Hay equipo de respaldo.' : 'Sin equipo de respaldo.'];
+      case transducerQuestion: return [yes ? 'Afecta a todos los transductores.' : 'No afecta a todos los transductores.'];
+      default: return ['Respuesta breve sin contexto suficiente.'];
+    }
+  });
+}
+
 function demoExtraction(messages: string[]): Extraction {
   const text = normalize(messages.join(' '));
   const answers = messages.map(normalize);
-  const backupAnswer = answers.findLast(value => /\b(respaldo|equipo alternativo|otro equipo|sin alternativa)\b/.test(value));
+  const backupAnswer = answers.flatMap(value => value.split(/[.!?;\n,]|\bpero\b/))
+    .findLast(value => /\b(respaldo|equipo alternativo|otro equipo|sin alternativa)\b/.test(value));
   const backupAvailable = backupAnswer && !/\b(no se|no sabemos|desconoc\w*)\b/.test(backupAnswer)
-    ? !/\b(no|sin|ningun\w*)\b/.test(backupAnswer) : null;
-  const operationalImpact = /\b(no muestra imagen|sin imagen|no enciende|no funciona|fuera de servicio|inoperante|no podemos (?:usar|operar))\b/.test(text)
+    ? !/\b(no (?:hay|tenemos|contamos|esta disponible|disponemos|funciona)|sin|ningun\w*)\b/.test(backupAnswer) : null;
+  const operationalImpact = /\b(no muestra imagen|sin imagen|no enciende|no prende|no arranca|no funciona|fuera de servicio|inoperante|no podemos (?:usar|operar))\b/.test(text)
     ? 'UNAVAILABLE' : /\b(intermitente|parcial|degradad\w*|lent[oa])\b/.test(text) ? 'DEGRADED'
       : /\b(preventivo|cosmetico|consulta|estado del (caso|servicio|reporte)|estatus del (caso|servicio|reporte)|puede utilizarse)\b/.test(text)
         ? 'NONE' : 'UNKNOWN';
@@ -95,7 +116,7 @@ export class Agent {
   }
 
   async run(item: ServiceCase, config: Config, images: Image[], traces: ToolTrace[]) {
-    const messages = item.messages.filter(message => message.author === 'HOSPITAL').map(message => message.content);
+    const messages = contextualReports(item.messages);
     const trace = <T>(name: string, read: () => T): T => {
       const start = performance.now();
       try {
@@ -119,6 +140,16 @@ export class Agent {
     const deterministicSignals = safetySignals(messages).filter(signal => !alreadyReviewed(signal));
     const extracted = deterministicSignals.length ? demoExtraction(messages)
       : await this.extract(messages, images, config.demo && device.orgId === 'org_demo' && device.id === 'device_demo');
+    // Use one redacted request. Never wait for a model before handling a known danger.
+    const { context, ...aiSummary } = deterministicSignals.length || extracted.safetySignals.length
+      ? rulesSummary(messages) : await summarizeReports(messages);
+    if (context) {
+      if (context.danger !== 'NONE') extracted.safetySignals.push({
+        code: context.danger, evidence: 'Posible riesgo identificado por Gemini. Requiere verificación humana.',
+      });
+      if (extracted.operationalImpact === 'UNKNOWN') extracted.operationalImpact = context.impact;
+      if (extracted.backupAvailable === null && context.backup !== 'UNKNOWN') extracted.backupAvailable = context.backup === 'YES';
+    }
     const sanitize = (values: string[]) => values.slice(0, 12).map(value => cleanText(value).slice(0, 500)).filter(Boolean);
     const signals = [...deterministicSignals, ...extracted.safetySignals].filter(signal => !alreadyReviewed(signal)).slice(0, 16);
     const uniqueSignals = [...new Map(signals.map(signal => [signal.code, {
@@ -131,9 +162,11 @@ export class Agent {
     const operationalImpact = extracted.operationalImpact;
     const needsTransducer = /\b(transductor|sonda)\b/.test(triageText) &&
       !/\b(todos|uno solo|solo uno|solo con uno|un solo transductor|el mismo transductor)\b/.test(triageText);
-    const question = operationalImpact === 'UNKNOWN' ? '¿El equipo quedó fuera de servicio o presenta una falla parcial?'
-      : needsTransducer ? '¿El problema ocurre con todos los transductores o solamente con uno?'
-        : operationalImpact === 'UNAVAILABLE' && backupAvailable === null ? '¿Tienen disponible otro equipo para continuar la operación?' : null;
+    const askedImpact = item.messages.some(m => m.author === 'AGENT' && m.content === impactQuestion);
+    const question = operationalImpact === 'UNKNOWN'
+      ? askedImpact ? '¿Qué función del equipo está afectada?' : impactQuestion
+      : needsTransducer ? transducerQuestion
+        : operationalImpact === 'UNAVAILABLE' && backupAvailable === null ? backupQuestion : null;
     const intake: Intake = {
       deviceId: device.id, symptoms: sanitize(extracted.symptoms), observedEvidence: sanitize(extracted.observedEvidence),
       actionsAlreadyTaken: sanitize(extracted.actionsAlreadyTaken), operationalImpact, backupAvailable,
@@ -162,8 +195,7 @@ export class Agent {
         : 'Preparar revisión presencial por un técnico certificado.',
       requiredCertification: device.certification, possiblePartNumbers: parts.map(part => part.number),
       requiresHumanReview: true,
-      // Gemini only summarizes; priority, escalation and approvals stay deterministic above.
-      aiSummary: await summarizeReports(messages),
+      aiSummary,
     };
     return { intake, assessment, contract, history, documents: matchingDocuments, technicians, parts };
   }

@@ -3,7 +3,8 @@ import { ArrowRight, ClipboardCheck, List, LogOut, Wrench } from 'lucide-react';
 import { casePath, orderPath, read, write, type Approval, type CaseDetail, type CaseRow, type Page, type Profile, type Role } from '@/lib/api';
 import { roleNames, type Session } from '@/lib/session';
 import { messageOf, useResource } from '@/lib/useResource';
-import { activeSafety, dateLabel, DeviceFacts, Feedback, Loading, Panel, priorityName, StatusChip, statusNames, Workspace } from '@/components/Workspace';
+import { dateLabel, DeviceFacts, Feedback, Loading, Panel, priorityName, StatusChip, statusNames, Workspace } from '@/components/Workspace';
+import { SafetyNotice } from '@/components/SafetyNotice';
 import { approvalNames, CaseActions, type RunAction } from './CaseActions';
 
 type Navigation = { onNavigate: (path: string) => void };
@@ -163,7 +164,7 @@ export function CaseWorkspace({ session, id, order, onNavigate }: Navigation & {
     {error && !data && <button className="action-secondary" onClick={refresh}>Reintentar</button>}
     {data && <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.76fr)]">
       <div className="min-w-0 space-y-6">
-        {activeSafety(data.status) && <Feedback message="El caso permanece bloqueado para la programación rutinaria durante la revisión de seguridad." />}
+        <SafetyNotice data={data} />
         <Panel title="Estado y equipo">
           <div className="mb-5 flex flex-wrap items-center gap-3"><StatusChip status={data.status} /><span className="font-semibold">{priorityName(data.priority)}</span></div>
           <DeviceFacts device={data.device} />
