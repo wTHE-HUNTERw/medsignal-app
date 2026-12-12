@@ -122,6 +122,7 @@ export function cleanText(value: string): string {
 
 const criticalPatterns: [string, RegExp][] = [
   ['SMOKE_OR_FIRE', /\b(humo|smoke|fuego|fire|llamas|incendio)\b/],
+  ['EXPLOSION', /\b(explot\w*|explosion\w*|estall\w*|explod\w*|tron[oó]|revent\w*)\b/],
   ['BURNING_SMELL', /\b(quemad[oa]|burning (?:odor|odour|smell)|olor a quemado)\b/],
   ['ELECTRICAL_SHOCK', /\b(descarga electrica|electrocut\w*|electric shock|chispas|sparks)\b/],
   ['DAMAGE_OR_INJURY', /\b(dano fisico|carcasa rota|cable expuesto|lesion\w*|injur\w*|herid[oa]|incidente grave)\b/],

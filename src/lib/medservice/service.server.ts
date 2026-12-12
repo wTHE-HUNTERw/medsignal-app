@@ -15,6 +15,14 @@ type Command = { key?: string; name: string; body?: unknown };
 type Change<T> = (item: ServiceCase, actor: Actor, slotFree: (order: WorkOrder) => Promise<boolean>) => T | Promise<T>;
 type ApprovalDecision = 'APPROVED' | 'REJECTED';
 type Report = { description?: string; deferAnalysis?: boolean };
+const SAFETY_REPLY = 'Detectamos una posible condición de riesgo. Deje de usar el equipo, desconéctelo si es seguro hacerlo y aléjese del área. El caso se escaló como P1 a seguridad y un coordinador le contactará.';
+
+function agentReply(item: ServiceCase, content: string) {
+  const last = item.messages.at(-1);
+  if (last?.author === 'AGENT' && last.content === content) return;
+  item.messages.push({ id: randomUUID(), at: now(), author: 'AGENT', content });
+}
+
 const agentStates = ['INTAKE', 'NEEDS_INFORMATION', 'TRIAGED', 'NEEDS_REVIEW'];
 const coordinators: Role[] = ['COORDINATOR'];
 const operations: Role[] = ['COORDINATOR', 'SAFETY'];
@@ -139,7 +147,7 @@ export class Service {
     event(item, 'CASE_CREATED', actor, { ref: item.ref }, true);
     const signals = report?.signals ?? [];
     if (!body.deferAnalysis || signals.length) transition(item, 'INTAKE', actor);
-    if (signals.length) escalate(item, actor, signals);
+    if (signals.length) { escalate(item, actor, signals); agentReply(item, SAFETY_REPLY); }
     const stored = await this.store.create(item);
     if (stored.item.status === 'INTAKE') this.enqueue(id, device.orgId);
     return { created: stored.created, caseToken: this.trackingToken(stored.item), ...this.portal(stored.item) };
@@ -219,6 +227,7 @@ export class Service {
     if (signals.length) {
       if (item.status === 'DRAFT') transition(item, 'INTAKE', actor);
       escalate(item, actor, signals);
+      agentReply(item, SAFETY_REPLY);
       return;
     }
     if (hold(item) || item.status === 'DRAFT') return;
@@ -342,13 +351,16 @@ export class Service {
     current.priority = current.priorityOverride ?? (current.safetyEscalated ? 'P1' : calculatePriority(output.intake));
     if (output.intake.safetySignals.length) {
       escalate(current, { runId }, output.intake.safetySignals);
+      agentReply(current, SAFETY_REPLY);
     } else {
       const question = output.assessment.nextBestQuestion;
       const alreadyAsked = current.messages.some(entry => entry.author === 'AGENT' && entry.content === question);
       if (question && !alreadyAsked && ['INTAKE', 'NEEDS_INFORMATION'].includes(current.status)) {
         this.ask(current, { runId }, question);
       } else {
-        if (['INTAKE', 'NEEDS_INFORMATION'].includes(current.status)) transition(current, 'TRIAGED', { runId });
+        const wasWaiting = ['INTAKE', 'NEEDS_INFORMATION'].includes(current.status);
+        if (wasWaiting) transition(current, 'TRIAGED', { runId });
+        if (wasWaiting) agentReply(current, 'Gracias, recibimos su información. Un coordinador revisará el caso y le confirmará los siguientes pasos.');
         if (current.status === 'TRIAGED') transition(current, 'NEEDS_REVIEW', { runId });
         current.question = undefined;
         const order = current.priority ? await this.proposeOrder(current, output.technicians, slotFree) : undefined;
