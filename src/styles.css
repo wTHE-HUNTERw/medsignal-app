@@ -248,7 +248,7 @@
       transform: translateY(-2px);
     }
     .mascot-glide {
-      transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .mascot-3d-body {
       transition: transform 180ms ease-out;

@@ -11,7 +11,6 @@ import type { ClipTravel } from "./useClipRoaming";
 export type ClipPose = {
   mood: MascotMood;
   gaze: { x: number; y: number };
-  tilt: { rx: number; ry: number };
   travel?: { current: ClipTravel };
   animated: boolean;
 };
@@ -67,6 +66,7 @@ export function mountClipScene(canvas: HTMLCanvasElement, readPose: () => ClipPo
   const shadow = studioShadow();
   shadow.position.set(0.04, -1.31, -0.6);
   const body = new Group();
+  body.rotation.set(0.055, -0.22, -0.06);
   scene.add(shadow, body);
   const wireMaterial = new MeshPhysicalMaterial({
     color: steel, metalness: 0.8, roughness: 0.25, clearcoat: 0.22, clearcoatRoughness: 0.24,
@@ -166,26 +166,25 @@ export function mountClipScene(canvas: HTMLCanvasElement, readPose: () => ClipPo
     const cycle = (time % 4.8);
     const blink = animate && pose.mood !== "alert" && cycle > 4.61
       ? 1 - Math.sin(Math.PI * (cycle - 4.61) / 0.19) * 0.92 : 1;
-    const sway = animate ? Math.sin(time * 0.82) : 0;
-    const elevation = animate ? Math.sin(time * 2.05) : 0;
+    const elevation = animate ? Math.sin(time * 1.25) : 0;
     const travelX = animate ? (pose.travel?.current.x ?? 0) : 0;
     const travelY = animate ? (pose.travel?.current.y ?? 0) : 0;
     const gaze = pose.travel?.current.gaze ?? pose.gaze;
     const moodLift = pose.mood === "guiding" || pose.mood === "success" ? 0.04 : 0;
     const damp = (value: number, target: number) => animate ? MathUtils.damp(value, target, 8, dt) : target;
-    // Let the eyes react quickly and put a separate speed limit on the body.
-    const maxTurn = MathUtils.degToRad(18) * dt;
+    // Keep the wire steady when idle. The eyes track first and the body follows slowly.
+    const maxTurn = MathUtils.degToRad(6) * dt;
     const turn = (value: number, target: number) => {
       if (!animate) return target;
-      const next = MathUtils.damp(value, target, 2.8, dt);
+      const next = MathUtils.damp(value, target, 1.8, dt);
       return value + MathUtils.clamp(next - value, -maxTurn, maxTurn);
     };
-    body.rotation.y = turn(body.rotation.y, -0.22 + sway * 0.075 +
-      (animate ? MathUtils.degToRad(pose.tilt.ry) * 0.78 + travelX * 0.10 : 0));
+    body.rotation.y = turn(body.rotation.y, -0.22 +
+      (animate ? MathUtils.clamp(gaze.x, -1, 1) * 0.12 : 0));
     body.rotation.x = turn(body.rotation.x, 0.055 +
-      (animate ? MathUtils.degToRad(pose.tilt.rx) * 0.72 + travelY * 0.07 : 0));
-    body.rotation.z = turn(body.rotation.z, -0.06 + sway * 0.020 - travelX * 0.12);
-    body.position.y = damp(body.position.y, (animate ? elevation * 0.064 : 0) + moodLift);
+      (animate ? MathUtils.clamp(gaze.y, -1, 1) * 0.075 : 0));
+    body.rotation.z = turn(body.rotation.z, -0.06 - travelX * 0.055);
+    body.position.y = damp(body.position.y, (animate ? elevation * 0.035 : 0) + moodLift);
     shadow.scale.setScalar(1 - Math.max(0, body.position.y) * 0.7);
     shadow.material.opacity = 1 - Math.max(0, body.position.y) * 2;
     for (const [index, { eye, look, brow, browBase }] of eyes.entries()) {

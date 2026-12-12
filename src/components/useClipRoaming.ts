@@ -7,9 +7,9 @@ type Segment = { length: number; pointAt: (progress: number) => Point };
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const damp = (value: number, goal: number, rate: number, dt: number) =>
   value + (goal - value) * (1 - Math.exp(-rate * dt));
-const pointerRange = 315;
-const pointerClearance = 64;
-const pointerReach = 78;
+const pointerRange = 390;
+const fullAttentionRange = 150;
+const pointerReach = 148;
 
 function perimeter(left: number, top: number, right: number, bottom: number) {
   const radius = Math.min(76, (right - left) * 0.24, (bottom - top) * 0.24);
@@ -91,7 +91,8 @@ export function useClipRoaming({
     const top = Math.min(bottom, compact ? 76 : 88);
     const track = perimeter(left, top, right, bottom);
     const position = { ...anchor };
-    const cruisingSpeed = compact ? 68 : clamp(track.length / 35, 76, 120);
+    const cruisingSpeed = compact ? 46 : clamp(track.length / 55, 50, 78);
+    const pointerClearance = Math.max(width, height) / 2 + 16;
     let pointer: Point | undefined;
     let frame = 0;
     let previousTime = 0;
@@ -132,18 +133,24 @@ export function useClipRoaming({
       const target = remainingDelay ? { ...anchor } : track.at(distance);
       let pace = cruisingSpeed;
 
-      // Allow a little movement toward the user while keeping the pointer clear.
+      // Slow the tour as the clip approaches the pointer. Use the current
+      // clip position for attention so it can stay nearby instead of passing by.
       if (pointer) {
+        const pointerDistance = Math.hypot(
+          pointer.x - position.x - width / 2,
+          pointer.y - position.y - height / 2,
+        );
+        const falloff = clamp((pointerDistance - fullAttentionRange) / (pointerRange - fullAttentionRange), 0, 1);
+        const attention = 1 - falloff * falloff * (3 - 2 * falloff);
         const dx = pointer.x - target.x - width / 2;
         const dy = pointer.y - target.y - height / 2;
         const gap = Math.hypot(dx, dy);
-        if (gap > pointerClearance && gap < pointerRange) {
-          const pull = Math.sin(Math.PI * (gap - pointerClearance) / (pointerRange - pointerClearance));
-          const reach = Math.min(pointerReach * pull, (gap - pointerClearance) * 0.78);
+        if (gap > pointerClearance) {
+          const reach = Math.min(pointerReach, gap - pointerClearance) * attention;
           target.x += dx / gap * reach;
           target.y += dy / gap * reach;
-          pace *= 1 - 0.35 * pull;
         }
+        pace *= 1 - 0.82 * attention;
       }
 
       if (!remainingDelay) {
@@ -156,7 +163,7 @@ export function useClipRoaming({
       const dx = damp(lastX, clamp(target.x, left, right), 3.8, dt) - lastX;
       const dy = damp(lastY, clamp(target.y, top, bottom), 3.8, dt) - lastY;
       const step = Math.hypot(dx, dy);
-      const maxStep = (cruisingSpeed + 60) * dt;
+      const maxStep = (cruisingSpeed + 34) * dt;
       const scale = step > maxStep ? maxStep / step : 1;
       position.x += dx * scale;
       position.y += dy * scale;

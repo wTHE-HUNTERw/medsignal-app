@@ -389,7 +389,6 @@ type ClipAvatarProps = {
   size?: number;
   mood?: MascotMood;
   gaze?: ClipPose["gaze"];
-  tilt?: ClipPose["tilt"];
   travel?: ClipPose["travel"];
   animated?: boolean;
   decorative?: boolean;
@@ -400,21 +399,20 @@ export function AgentClipAvatar({
   size = 84,
   mood = "idle",
   gaze = { x: 0, y: 0 },
-  tilt = { rx: 0, ry: 0 },
   travel,
   animated = false,
   decorative = true,
   className = "",
 }: ClipAvatarProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const pose = useRef<ClipPose>({ mood, gaze, tilt, travel, animated });
+  const pose = useRef<ClipPose>({ mood, gaze, travel, animated });
   const scene = useRef<{ update: () => void; dispose: () => void } | undefined>(undefined);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    pose.current = { mood, gaze, tilt, travel, animated };
+    pose.current = { mood, gaze, travel, animated };
     scene.current?.update();
-  }, [mood, gaze, tilt, travel, animated]);
+  }, [mood, gaze, travel, animated]);
 
   useEffect(() => {
     // Keep the initial illustration while the geometry loads or when WebGL is unavailable.
@@ -751,7 +749,6 @@ export function AgentMascotHelper({
   const [pointerOverClip, setPointerOverClip] = useState(false);
   const [focusInsideClip, setFocusInsideClip] = useState(false);
   const [gaze, setGaze] = useState({ x: 0, y: 0 });
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
   const containerRef = useRef<HTMLElement>(null);
   const pausedPathRef = useRef<string | null>(null);
@@ -908,7 +905,7 @@ export function AgentMascotHelper({
     };
   }, [open, tourActive]);
 
-  // Track cursor gaze & 3D tilt when in free mode.
+  // Track the cursor when the guide is not pointing to a step.
   useEffect(() => {
     if (tourActive) return;
     let rafId = 0;
@@ -928,7 +925,6 @@ export function AgentMascotHelper({
         const nx = (dx / dist) * factor;
         const ny = (dy / dist) * factor;
         setGaze({ x: nx, y: ny });
-        setTilt({ rx: -ny * 9, ry: nx * 11 });
       });
     }
     window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -1041,7 +1037,6 @@ export function AgentMascotHelper({
       const nx = clamp(dx / dist, -1, 1);
       const ny = clamp(dy / dist, -1, 1);
       setGaze({ x: nx, y: ny });
-      setTilt({ rx: -ny * 8, ry: nx * 10 });
     }
 
     const scheduleUpdate = () => {
@@ -1462,7 +1457,6 @@ export function AgentMascotHelper({
             size={isCompact ? 62 : 84}
             mood={mood}
             gaze={gaze}
-            tilt={tilt}
             travel={travel}
             animated
             decorative
