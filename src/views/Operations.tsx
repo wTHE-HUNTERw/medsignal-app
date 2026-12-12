@@ -45,6 +45,7 @@ import {
   Workspace,
 } from "@/components/Workspace";
 import { SafetyNotice } from "@/components/SafetyNotice";
+import { AgentActivity } from "@/components/AgentActivity";
 import { approvalNames, CaseActions, type RunAction } from "./CaseActions";
 
 type Navigation = { onNavigate: (path: string) => void };
@@ -788,6 +789,7 @@ export function CaseWorkspace({
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.78fr)]">
             <div className="min-w-0 space-y-6">
               <SafetyNotice data={data} />
+              <AgentActivity activity={data.agentActivity} />
 
               <Panel
                 title="Estado y equipo"

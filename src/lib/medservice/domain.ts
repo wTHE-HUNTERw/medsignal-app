@@ -44,7 +44,9 @@ export type Assessment = {
   possiblePartNumbers: string[]; requiresHumanReview: boolean;
   aiSummary?: { source: 'GEMINI' | 'RULES'; summary: string; symptoms: string[]; facts: string[];
     fallbackReason?: 'NOT_CONFIGURED' | 'HTTP_ERROR' | 'INVALID_OUTPUT' | 'UNAVAILABLE' | 'SAFETY_BYPASS'; };
+  nextQuestionField?: QuestionField;
 };
+export type QuestionField = 'operationalImpact' | 'backupAvailable' | 'affectedTransducers';
 export type Attachment = {
   id: string; mimeType: string; size: number; uploadedBy: string; hospitalVisible: boolean;
   state: 'PENDING' | 'READY'; sha256?: string; storageKey?: string;
@@ -53,7 +55,7 @@ export type TimelineEvent = {
   seq: number; at: string; actorId: string; actorType: 'USER' | 'AGENT' | 'SYSTEM';
   type: string; status: Status; runId?: string; public: boolean; data: Record<string, unknown>;
 };
-export type ToolTrace = { name: string; status: 'OK' | 'FAILED'; durationMs: number; resultCount: number };
+export type ToolTrace = { name: string; status: 'RUNNING' | 'OK' | 'FAILED'; durationMs: number; resultCount: number };
 export type AgentRun = {
   id: string; skillVersion: string; model: string; status: 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'STALE';
   startedAt: string; completedAt?: string; errorCode?: string; tools: ToolTrace[];
@@ -80,6 +82,7 @@ export type ServiceCase = {
   intake?: Intake; assessment?: Assessment; order?: WorkOrder; question?: string;
   questionsAsked: number; customerReceivedAt?: string;
   messages: { id: string; at: string; author: 'HOSPITAL' | 'AGENT' | 'COORDINATOR'; content: string;
+    questionField?: QuestionField;
     research?: { sources: { title: string; url: string }[]; searchSuggestions: string } }[];
   attachments: Attachment[]; approvals: Approval[]; timeline: TimelineEvent[]; runs: AgentRun[];
   notifications: { id: string; at: string; audience: 'HOSPITAL' | 'TECHNICIAN'; message: string }[];

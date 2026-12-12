@@ -1,10 +1,11 @@
 import type { Config } from './config.server';
 import {
   cleanText, ensure, normalize, safetySignals,
-  type ApprovedDocument, type Assessment, type Device, type Intake, type ServiceCase, type ToolTrace,
+  type ApprovedDocument, type Assessment, type Device, type Intake, type ServiceCase, type ToolTrace, type QuestionField,
 } from './domain';
 import { MODEL, rulesSummary, summarizeReports } from './gemini.server';
 import skillInstructions from '../../../skills/medical-device-service/SKILL.md?raw';
+import { chooseReadTool, readTools, type ReadTool } from './planner.server';
 
 export type Skill = {
   name: 'medical-device-service'; version: string; instructions: string; external: boolean;
@@ -22,12 +23,22 @@ const backupQuestion = '¿Tienen disponible otro equipo para continuar la operac
 const transducerQuestion = '¿La falla afecta a todos los transductores?';
 
 function contextualReports(history: ServiceCase['messages']) {
-  return history.flatMap(({ author, content }, index) => {
-    if (author !== 'HOSPITAL') return [];
+  let pending: QuestionField | undefined;
+  return history.flatMap(({ author, content, questionField }, index) => {
+    if (author !== 'HOSPITAL') {
+      if (questionField) pending = questionField;
+      return [];
+    }
+    const field = pending;
+    pending = undefined;
     const previous = history[index - 1];
     const answer = normalize(content).trim().match(/^(si|no)[.! ]*$/);
-    if (previous?.author !== 'AGENT' || !answer) return [content];
+    if (!answer) return [content];
     const yes = answer[1] === 'si';
+    if (field === 'operationalImpact') return [yes ? 'Quedó fuera de servicio.' : 'No quedó totalmente inoperativo.'];
+    if (field === 'backupAvailable') return [yes ? 'Hay equipo de respaldo.' : 'Sin equipo de respaldo.'];
+    if (field === 'affectedTransducers') return [yes ? 'Afecta a todos los transductores.' : 'No afecta a todos los transductores.'];
+    if (previous?.author !== 'AGENT') return [content];
     switch (previous.content) {
       case impactQuestion: return [yes ? 'Quedó fuera de servicio.' : 'No quedó totalmente inoperativo.'];
       case backupQuestion: return [yes ? 'Hay equipo de respaldo.' : 'Sin equipo de respaldo.'];
@@ -66,33 +77,35 @@ export class Agent {
     this.model = process.env['GEMINI_API_KEY'] ? MODEL : 'rules';
   }
 
-  async run(item: ServiceCase, config: Config, traces: ToolTrace[]) {
+  async run(item: ServiceCase, config: Config, traces: ToolTrace[], checkpoint: () => Promise<void> = async () => {}) {
     const messages = contextualReports(item.messages);
-    const trace = <T>(name: string, read: () => T): T => {
+    const trace = async <T>(name: string, read: () => T | Promise<T>, count?: (result: T) => number): Promise<T> => {
       const start = performance.now();
+      const step: ToolTrace = { name, status: 'RUNNING', durationMs: 0, resultCount: 0 };
+      traces.push(step);
+      await checkpoint();
       try {
-        const result = read();
-        traces.push({ name, status: 'OK', durationMs: Math.round(performance.now() - start),
-          resultCount: Array.isArray(result) ? result.length : Number(Boolean(result)) });
+        const result = await read();
+        Object.assign(step, { status: 'OK', durationMs: Math.round(performance.now() - start),
+          resultCount: count ? count(result) : Array.isArray(result) ? result.length : Number(Boolean(result)) });
+        await checkpoint();
         return result;
       } catch (error) {
-        traces.push({ name, status: 'FAILED', durationMs: Math.round(performance.now() - start), resultCount: 0 });
+        Object.assign(step, { status: 'FAILED', durationMs: Math.round(performance.now() - start), resultCount: 0 });
         throw error;
       }
     };
     const catalog = config.catalog;
-    const device = trace('get_device', () => catalog.devices.find(candidate =>
+    const device = await trace('get_device', () => catalog.devices.find(candidate =>
       candidate.id === item.deviceId && candidate.orgId === item.orgId));
     ensure(device, 409, 'DEVICE_NOT_FOUND', 'El equipo del caso no está disponible.');
-    const contract = trace('get_contract_and_warranty', () => catalog.contracts[device.id] ?? null);
-    const history = trace('get_service_history', () => catalog.history[device.id] ?? []);
     const alreadyReviewed = (signal: Intake['safetySignals'][number]) => item.safetyCleared &&
       item.safetySignals?.some(previous => previous.code === signal.code && normalize(previous.evidence) === normalize(signal.evidence));
     const deterministicSignals = safetySignals(messages).filter(signal => !alreadyReviewed(signal));
     const extracted = demoExtraction(messages);
     // Use one redacted request. Never wait for a model before handling a known danger.
-    const { context, details, ...aiSummary } = deterministicSignals.length || extracted.safetySignals.length
-      ? rulesSummary(messages) : await summarizeReports(messages, fetch, this.skill.instructions);
+    const { context, details, ...aiSummary } = await trace('interpret_report', () => deterministicSignals.length || extracted.safetySignals.length
+      ? rulesSummary(messages) : summarizeReports(messages, fetch, this.skill.instructions), result => Number(result.source === 'GEMINI'));
     if (context) {
       if (context.danger !== 'NONE') extracted.safetySignals.push({
         code: context.danger, evidence: 'Posible riesgo identificado por Gemini. Requiere verificación humana.',
@@ -111,20 +124,27 @@ export class Agent {
       code: cleanText(signal.code).slice(0, 80), evidence: cleanText(signal.evidence).slice(0, 500),
     }])).values()];
     const triageText = normalize(messages.join(' '));
-    const matchingDocuments = trace('search_approved_documents', () => catalog.documents.filter(doc =>
-      doc.orgId === item.orgId && doc.model === device.model && matchesDocument(doc, triageText)).slice(0, 5));
     const backupAvailable = extracted.backupAvailable;
     const operationalImpact = extracted.operationalImpact;
     const needsTransducer = /\b(transductor|sonda)\b/.test(triageText) &&
       (!details || details.affectedTransducers === 'UNKNOWN') &&
       !/\b(todos|uno solo|solo uno|solo con uno|un solo transductor|el mismo transductor)\b/.test(triageText);
-    const askedImpact = item.messages.some(m => m.author === 'AGENT' && m.content === impactQuestion);
+    const askedImpact = item.messages.some(m => m.author === 'AGENT' && (m.questionField === 'operationalImpact' || m.content === impactQuestion));
     // Establish operational impact and backup before technical detail. Missing
     // priority inputs must not be pushed out by lower-value diagnostic questions.
-    const question = operationalImpact === 'UNKNOWN'
-      ? askedImpact ? '¿Qué función del equipo está afectada?' : impactQuestion
-      : operationalImpact === 'UNAVAILABLE' && backupAvailable === null ? backupQuestion
-        : needsTransducer ? transducerQuestion : null;
+    const questionField: QuestionField | undefined = operationalImpact === 'UNKNOWN' ? 'operationalImpact'
+      : operationalImpact === 'UNAVAILABLE' && backupAvailable === null ? 'backupAvailable'
+        : needsTransducer ? 'affectedTransducers' : undefined;
+    // Questions retain a typed meaning so short answers don't depend on matching prose.
+    const focus = /\b(transductor|sonda)\b/.test(triageText) ? 'la falla del transductor'
+      : /\b(ruido|sonido|vibra\w*)\b/.test(triageText) ? 'el ruido reportado'
+        : /\b(imagen|pantalla)\b/.test(triageText) ? 'el problema de imagen'
+          : 'la falla reportada';
+    const question = questionField === 'operationalImpact'
+      ? askedImpact ? '¿Qué función del equipo está afectada?' : `Para priorizar ${focus}, necesito conocer el impacto. ¿El equipo quedó completamente fuera de servicio?`
+      : questionField === 'backupAvailable' ? 'El equipo está fuera de servicio; voy a preparar la atención según la continuidad del hospital. ¿Tienen disponible otro equipo para continuar la operación?'
+        : questionField === 'affectedTransducers' ? 'Para que el técnico reciba un alcance preciso, describe solo lo que ya observaron, sin hacer nuevas pruebas. ¿La falla afecta a todos los transductores?'
+          : null;
     const intake: Intake = {
       deviceId: device.id, symptoms: sanitize(extracted.symptoms), observedEvidence: sanitize(extracted.observedEvidence),
       actionsAlreadyTaken: sanitize(extracted.actionsAlreadyTaken), operationalImpact, backupAvailable,
@@ -135,12 +155,36 @@ export class Agent {
       ],
     };
     const critical = uniqueSignals.length > 0;
+    let contract: Config['catalog']['contracts'][string] | null = null;
+    let history: string[] = [];
+    let matchingDocuments: ApprovedDocument[] = [];
+    let parts: Config['catalog']['parts'] = [];
+    let technicians: Config['catalog']['technicians'] = [];
+    const remaining = new Set<ReadTool>(critical ? [] : readTools);
+    let plannerEnabled = aiSummary.source === 'GEMINI';
+    let decisions = 0;
+    while (remaining.size) {
+      // Inventory depends on approved document matches. No unrestricted tools,
+      // model-supplied IDs, or repeated calls; at most three model decisions.
+      const available = [...remaining].filter(name => name !== 'check_parts_inventory' || !remaining.has('search_approved_documents'));
+      let selected: ReadTool | null = null;
+      if (plannerEnabled && decisions < 3) {
+        decisions++;
+        selected = await trace('plan_next_action', () => chooseReadTool(available, { summary: aiSummary.summary, missingFields: intake.missingFields, completed: traces.filter(t => t.status === 'OK').map(t => ({ name: t.name, resultCount: t.resultCount })) }));
+        if (!selected) plannerEnabled = false;
+      }
+      const name = selected ?? available[0]!;
+      remaining.delete(name);
+      switch (name) {
+        case 'get_contract_and_warranty': contract = await trace(name, () => catalog.contracts[device.id] ?? null); break;
+        case 'get_service_history': history = await trace(name, () => catalog.history[device.id] ?? []); break;
+        case 'search_approved_documents': matchingDocuments = await trace(name, () => catalog.documents.filter(doc => doc.orgId === item.orgId && doc.model === device.model && matchesDocument(doc, triageText)).slice(0, 5)); break;
+        case 'check_parts_inventory': parts = await trace(name, () => catalog.parts.filter(part => part.orgId === item.orgId && matchingDocuments.some(doc => doc.text.includes(part.number)) && part.available > 0)); break;
+        case 'list_available_technicians': technicians = await trace(name, () => catalog.technicians.filter(tech => tech.orgId === item.orgId && tech.region === device.region && tech.certifications.includes(device.certification) && tech.availability.some(window => Date.parse(window.end) > Date.now()))); break;
+      }
+    }
     const compatible = !critical && matchingDocuments.length > 0 && /\b(sin imagen|no muestra imagen)\b/.test(triageText)
       && /\b(transductor|sonda)\b/.test(triageText);
-    const parts = trace('check_parts_inventory', () => critical ? [] : catalog.parts.filter(part =>
-      part.orgId === item.orgId && matchingDocuments.some(doc => doc.text.includes(part.number))));
-    const technicians = trace('list_available_technicians', () => critical ? [] : catalog.technicians.filter(tech =>
-      tech.orgId === item.orgId && tech.region === device.region && tech.certifications.includes(device.certification)));
     const assessment: Assessment = {
       summary: (aiSummary.summary || intake.symptoms[0] || messages[0] || 'Solicitud de servicio').slice(0, 500),
       hypotheses: compatible ? [{
@@ -149,6 +193,7 @@ export class Agent {
         sourceReferences: matchingDocuments.map(doc => doc.id),
       }] : [],
       nextBestQuestion: critical ? null : question,
+      nextQuestionField: critical ? undefined : questionField,
       proposedAction: critical ? 'Derivar al responsable de seguridad para revisión.'
         : 'Preparar revisión presencial por un técnico certificado.',
       requiredCertification: device.certification, possiblePartNumbers: parts.map(part => part.number),

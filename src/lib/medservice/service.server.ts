@@ -6,11 +6,12 @@ import { hash, safeEqual, sign } from './crypto.server';
 import {
   AppError, calculatePriority, canonical, cleanText, ensure, escalate, event, hold, invalidateApprovals,
   now, safetySignals, terminal, transition, validateServiceReport, type Actor, type Approval, type ApprovalAction,
-  type Device, type Priority, type Role, type ServiceCase, type WorkOrder,
+  type Device, type Priority, type Role, type ServiceCase, type WorkOrder, type QuestionField,
 } from './domain';
 import { Store } from './store.server';
 import { safetyFollowUp } from './gemini.server';
 import { mayNeedResearch, researchQuestion } from './research.server';
+import { agentActivity } from './activity';
 
 export type Access = { actor?: Actor; caseToken?: string };
 type Command = { key?: string; name: string; body?: unknown };
@@ -182,6 +183,7 @@ export class Service {
       id: item.id, ref: item.ref, status: item.status, device: deviceView(this.device(item)),
       createdAt: item.createdAt, updatedAt: item.updatedAt, priority: item.priority,
       question: item.question ?? null, safetyEscalated: item.safetyEscalated, schedule,
+      agentActivity: agentActivity(item),
       customerReceivedAt: item.customerReceivedAt ?? null,
       notifications: item.notifications.filter(entry => entry.audience === 'HOSPITAL'),
       attachments: item.attachments.filter(attachment => attachment.state === 'READY' &&
@@ -368,7 +370,7 @@ export class Service {
       item.analysisPending = true;
       item.runs.push(run);
       event(item, 'AGENT_STARTED', { runId: run.id }, {}, true);
-      return { item, runId: run.id };
+      return { item, runId: run.id, revision: item.revision };
     });
     if (!snapshot) return;
     const { item, runId } = snapshot;
@@ -376,14 +378,23 @@ export class Service {
     try {
       // Existing Gemini integration is text-only. Photos remain evidence for
       // authorized staff and are never silently sent to another provider.
-      const output = await this.agent.run(item, this.config, traces);
+      const output = await this.agent.run(item, this.config, traces, async () => {
+        const active = await this.store.mutate(id, orgId, current => {
+          const run = current.runs.find(r => r.id === runId);
+          if (run?.status !== 'RUNNING' || current.revision !== snapshot.revision || hold(current) || !agentStates.includes(current.status)) return false;
+          run.tools = traces.map(trace => ({ ...trace }));
+          current.updatedAt = now();
+          return true;
+        });
+        ensure(active, 409, 'AGENT_STALE', 'El caso cambió durante la ejecución.');
+      });
       await this.store.mutate(id, orgId, (current, slotFree) =>
         this.applyRun(current, snapshot, output, traces, slotFree));
     } catch (error) {
       await this.store.mutate(id, orgId, current => {
         const run = current.runs.find(candidate => candidate.id === runId);
         if (run?.status !== 'RUNNING') return;
-        run.status = current.revision === item.revision ? 'FAILED' : 'STALE';
+        run.status = current.revision === snapshot.revision && !hold(current) ? 'FAILED' : 'STALE';
         if (run.status === 'FAILED') {
           current.analysisPending = false;
           if (!hold(current) && current.messages.at(-1)?.author === 'HOSPITAL') {
@@ -399,7 +410,7 @@ export class Service {
   }
 
   private async applyRun(
-    current: ServiceCase, snapshot: { item: ServiceCase; runId: string },
+    current: ServiceCase, snapshot: { item: ServiceCase; runId: string; revision: number },
     output: Awaited<ReturnType<Agent['run']>>, traces: ServiceCase['runs'][number]['tools'],
     slotFree: (order: WorkOrder) => Promise<boolean>,
   ) {
@@ -407,8 +418,10 @@ export class Service {
     const run = current.runs.find(candidate => candidate.id === runId);
     if (run?.status !== 'RUNNING') return;
     run.completedAt = now();
-    run.tools = traces;
-    if (current.revision !== snapshot.item.revision || !agentStates.includes(current.status) || hold(current) || current.order) {
+    // Keep committed write traces separate from read traces. If the transaction
+    // fails/retries, a draft that was not saved must not appear as completed.
+    run.tools = traces.map(trace => ({ ...trace }));
+    if (current.revision !== snapshot.revision || !agentStates.includes(current.status) || hold(current) || current.order) {
       run.status = 'STALE';
       event(current, 'AGENT_STALE', { runId }, {}, true);
       return;
@@ -426,9 +439,10 @@ export class Service {
       safetyReply(current);
     } else {
       const question = output.assessment.nextBestQuestion;
-      const alreadyAsked = current.messages.some(entry => entry.author === 'AGENT' && entry.content === question);
+      const field = output.assessment.nextQuestionField;
+      const alreadyAsked = current.messages.some(entry => entry.author === 'AGENT' && (entry.content === question || Boolean(field && entry.questionField === field)));
       if (question && !alreadyAsked && current.questionsAsked < 6 && ['INTAKE', 'NEEDS_INFORMATION'].includes(current.status)) {
-        this.ask(current, { runId }, question);
+        this.ask(current, { runId }, question, field);
       } else if (output.intake.missingFields.length) {
         // No order while required information remains unresolved. Repeated or
         // exhausted questions go to a coordinator instead of pretending intake
@@ -441,18 +455,19 @@ export class Service {
       } else {
         const wasWaiting = ['INTAKE', 'NEEDS_INFORMATION'].includes(current.status);
         if (wasWaiting) transition(current, 'TRIAGED', { runId });
-        if (wasWaiting && current.messages.at(-1)?.author === 'HOSPITAL') {
-          const impact = output.intake.operationalImpact;
-          const detail = impact === 'UNAVAILABLE' ? ' que el equipo quedó fuera de servicio'
-            : impact === 'DEGRADED' ? ' una falla parcial' : ' tu reporte';
-          agentReply(current, 'Gracias. Registré' + detail + '. ' + (current.priority
-            ? 'El caso queda en ' + current.priority + ' para revisión de coordinación.'
-            : 'Coordinación revisará la información para definir la prioridad.'));
-        }
         if (current.status === 'TRIAGED') transition(current, 'NEEDS_REVIEW', { runId });
         current.question = undefined;
+        const impactDetail = output.intake.operationalImpact === 'DEGRADED' ? 'Registré una falla parcial. ' : '';
+        const confirmation = impactDetail + (current.priority ? `El caso queda en ${current.priority} para revisión de coordinación. ` : '');
         const order = current.priority ? await this.proposeOrder(current, output.technicians, slotFree) : undefined;
-        if (order) this.setDraft(current, { runId }, order);
+        if (order) {
+          this.setDraft(current, { runId }, order);
+          agentReply(current, confirmation + 'Preparé y guardé un borrador de orden con un técnico compatible y una ventana propuesta. Solicité aprobación a coordinación; todavía no hay una visita confirmada.');
+        } else {
+          agentReply(current, confirmation + 'Completé la revisión, pero no encontré un técnico con una ventana disponible para el borrador. El caso queda pendiente de revisión de coordinación; no se programó ninguna visita.');
+          event(current, 'NO_AVAILABLE_SERVICE_SLOT', { runId }, {}, true);
+        }
+        run.tools.push({ name: 'prepare_work_order', status: 'OK', durationMs: 0, resultCount: Number(Boolean(order)) });
       }
     }
     event(current, 'AGENT_SUCCEEDED', { runId }, {}, true);
@@ -478,11 +493,11 @@ export class Service {
     return undefined;
   }
 
-  private ask(item: ServiceCase, actor: Actor | { runId: string }, question: string) {
+  private ask(item: ServiceCase, actor: Actor | { runId: string }, question: string, questionField?: QuestionField) {
     item.questionsAsked++;
     item.question = question;
     item.analysisPending = false;
-    item.messages.push({ id: randomUUID(), at: now(), author: 'runId' in actor ? 'AGENT' : 'COORDINATOR', content: question });
+    item.messages.push({ id: randomUUID(), at: now(), author: 'runId' in actor ? 'AGENT' : 'COORDINATOR', content: question, ...(questionField ? { questionField } : {}) });
     transition(item, 'NEEDS_INFORMATION', actor);
     event(item, 'QUESTION_ASKED', actor, { question }, true);
   }

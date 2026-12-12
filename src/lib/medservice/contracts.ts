@@ -35,6 +35,11 @@ export const portalFields = {
   createdAt: dateTime, updatedAt: dateTime, question: nullable(Type.String()), safetyEscalated: Type.Boolean(),
   schedule: nullable(object({ start: dateTime, end: dateTime })), customerReceivedAt: nullable(dateTime),
   attachments: Type.Array(file), messages: Type.Array(entry), notifications: Type.Array(notification),
+  agentActivity: Type.Optional(object({
+    status: choice(['SAFETY_BLOCKED', 'RUNNING', 'FAILED', 'WAITING_FOR_INFORMATION', 'WAITING_FOR_APPROVAL', 'WAITING_FOR_REVIEW', 'COMPLETE', 'IDLE']),
+    runId: nullable(uuid),
+    steps: Type.Array(object({ id: Type.String(), label: Type.String(), status: choice(['RUNNING', 'OK', 'FAILED']), detail: Type.String() })),
+  })),
 };
 export const portal = object(portalFields);
 export const create = object({ created: Type.Boolean(), caseToken: Type.String(), ...portalFields });
@@ -60,7 +65,7 @@ export const run = object({
   id: uuid, skillVersion: Type.String(), model: Type.String(),
   status: choice(['RUNNING', 'SUCCEEDED', 'FAILED', 'STALE']), startedAt: dateTime,
   completedAt: Type.Optional(dateTime), errorCode: Type.Optional(Type.String()),
-  tools: Type.Array(object({ name: Type.String(), status: choice(['OK', 'FAILED']), durationMs: Type.Integer(), resultCount: Type.Integer() })),
+  tools: Type.Array(object({ name: Type.String(), status: choice(['RUNNING', 'OK', 'FAILED']), durationMs: Type.Integer(), resultCount: Type.Integer() })),
 });
 export const signals = Type.Array(object({ code: Type.String(), evidence: Type.String() }));
 export const intake = object({
@@ -69,6 +74,7 @@ export const intake = object({
   safetySignals: signals, missingFields: strings,
 });
 export const assessment = object({
+  nextQuestionField: Type.Optional(choice(['operationalImpact', 'backupAvailable', 'affectedTransducers'])),
   summary: Type.String(), hypotheses: Type.Array(object({
     label: Type.String(), confidence: choice(['LOW', 'MEDIUM', 'HIGH']), evidenceFor: strings,
     evidenceAgainst: strings, sourceReferences: strings,
