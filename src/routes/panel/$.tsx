@@ -18,5 +18,9 @@ export const Route = createFileRoute("/panel/$")({
 
 function Page() {
   const { _splat } = Route.useParams();
-  return <ClientView><PanelView path={_splat ?? ""} /></ClientView>;
+  return (
+    <ClientView>
+      <PanelView path={_splat ?? ""} />
+    </ClientView>
+  );
 }

@@ -237,6 +237,7 @@ export async function summarizeReports(
   fetcher: typeof fetch = fetch,
   skillInstructions = "",
   deviceModel?: DeviceModel,
+  deadlineAt = Date.now() + 8000,
 ): Promise<AiSummary> {
   const fallback = (reason: AiSummary["fallbackReason"]) => rulesSummary(messages, reason);
   const key = process.env["GEMINI_API_KEY"];
@@ -273,7 +274,7 @@ export async function summarizeReports(
   try {
     const response = await fetcher(GEMINI_ENDPOINT, {
       method: "POST",
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(Math.max(1, Math.min(8000, deadlineAt - Date.now()))),
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },

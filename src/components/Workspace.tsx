@@ -301,9 +301,9 @@ export function AssistantLimitationsNotice({
         <div className="space-y-1 leading-relaxed">
           <p className="font-semibold">Agente automatizado con limitaciones de razonamiento</p>
           <p>
-            El agente automatizado consulta el catálogo, revisa antecedentes y prepara borradores con
-            controles de seguridad: no interpreta fotografías, no realiza diagnóstico clínico ni físico y toda
-            recomendación requiere validación humana.
+            El agente automatizado consulta el catálogo, revisa antecedentes y prepara borradores
+            con controles de seguridad: no interpreta fotografías, no realiza diagnóstico clínico ni
+            físico y toda recomendación requiere validación humana.
           </p>
         </div>
       </div>
@@ -326,8 +326,8 @@ export function AssistantLimitationsNotice({
             Los mensajes de <span className="font-semibold">Agente automatizado</span> se generan
             con modelos y herramientas de apoyo: consulta cobertura, historial y documentos,
             comprueba candidatos y prepara una orden pendiente de aprobación. Pregunta solo por
-            datos necesarios que faltan; no interpreta imágenes ni sustituye la evaluación de ingeniería biomédica.
-            Ante riesgo inmediato, activa el protocolo del hospital y marca al{" "}
+            datos necesarios que faltan; no interpreta imágenes ni sustituye la evaluación de
+            ingeniería biomédica. Ante riesgo inmediato, activa el protocolo del hospital y marca al{" "}
             <span className="font-semibold">911</span>.
           </p>
         </div>

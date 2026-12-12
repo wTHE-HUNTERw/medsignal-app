@@ -15,14 +15,14 @@ function perimeter(left: number, top: number, right: number, bottom: number) {
   const vertical = bottom - top - 2 * radius;
 
   function line(x: number, y: number, dx: number, dy: number): Segment {
-    return { length: Math.hypot(dx, dy), pointAt: p => ({ x: x + dx * p, y: y + dy * p }) };
+    return { length: Math.hypot(dx, dy), pointAt: (p) => ({ x: x + dx * p, y: y + dy * p }) };
   }
 
   function bend(x: number, y: number, angle: number): Segment {
     return {
-      length: radius * Math.PI / 2,
+      length: (radius * Math.PI) / 2,
       pointAt: (p) => {
-        const theta = angle + p * Math.PI / 2;
+        const theta = angle + (p * Math.PI) / 2;
         return { x: x + Math.cos(theta) * radius, y: y + Math.sin(theta) * radius };
       },
     };
@@ -70,7 +70,9 @@ export function useClipRoaming({
 }) {
   const travel = useRef<ClipTravel>({ x: 0, y: 0 });
   const pausedRef = useRef(paused);
-  useEffect(() => { pausedRef.current = paused; }, [paused]);
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
   const dockX = dock?.x;
   const dockY = dock?.y;
 
@@ -108,7 +110,7 @@ export function useClipRoaming({
       const dy = pointer.y - position.y - height / 2;
       const gap = Math.max(1, Math.hypot(dx, dy));
       const attention = Math.min(gap / 75, 1);
-      travel.current.gaze = { x: dx / gap * attention, y: dy / gap * attention };
+      travel.current.gaze = { x: (dx / gap) * attention, y: (dy / gap) * attention };
     }
 
     function tick(now: number) {
@@ -154,8 +156,8 @@ export function useClipRoaming({
       const scale = step > maxStep ? maxStep / step : 1;
       position.x += dx * scale;
       position.y += dy * scale;
-      element.style.translate = (position.x - anchor.x).toFixed(2) + "px " +
-        (position.y - anchor.y).toFixed(2) + "px";
+      element.style.translate =
+        (position.x - anchor.x).toFixed(2) + "px " + (position.y - anchor.y).toFixed(2) + "px";
       travel.current.x = clamp((position.x - lastX) / (dt * 130), -1, 1);
       travel.current.y = clamp((position.y - lastY) / (dt * 130), -1, 1);
       updateGaze();

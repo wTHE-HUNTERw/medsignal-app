@@ -1,4 +1,4 @@
-import { roles, type Actor, type Catalog, type DeviceCategory } from "./domain";
+import { AppError, roles, type Actor, type Catalog, type DeviceCategory } from "./domain";
 import { hash } from "./crypto.server";
 import { demoEquipment, demoHospital } from "./demo-equipment";
 
@@ -127,7 +127,18 @@ let cached: Config | undefined;
 export function loadConfig(): Config {
   if (cached) return cached;
   const secret = process.env["APP_SIGNING_SECRET"];
-  if (!secret || secret.length < 32) throw new Error("APP_SIGNING_SECRET no está configurado.");
+  if (!secret || secret.length < 32)
+    throw new AppError(
+      503,
+      "CONFIG_UNAVAILABLE",
+      "La configuración del servicio no está disponible.",
+    );
+  if (process.env["MEDSIGNAL_DEMO_ENABLED"] === "false")
+    throw new AppError(
+      503,
+      "PRODUCTION_AUTH_REQUIRED",
+      "Configura autenticación y catálogo de producción antes de desactivar la demo.",
+    );
   const credentials = new Map<string, Actor>();
   for (const [token, actor] of Object.entries(demoUsers)) {
     if (!roles.includes(actor.role)) throw new Error("Perfil inválido.");
